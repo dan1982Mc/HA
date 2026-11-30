@@ -981,15 +981,19 @@ views:
                   - binary_sensor.anca_presence_combined
                 label: |
                   [[[
+                    const dan = states['binary_sensor.dan_presence_combined']?.state;
+                    const motionState = states['binary_sensor.energy_motion_detected']?.state;
+                    const motion = motionState === 'on';
+                    const someoneHome = states['binary_sensor.energy_someone_home']?.state === 'on';
                     if (!entity || ['unknown', 'unavailable'].includes(entity.state)) {
+                      if (!['on', 'off'].includes(dan)) return 'STATUS UNAVAILABLE · Dan presence is unavailable';
                       return 'STATUS UNAVAILABLE · check all six motion sensors';
                     }
-                    const someoneHome = states['binary_sensor.energy_someone_home']?.state === 'on';
-                    const motion = states['binary_sensor.energy_motion_detected']?.state === 'on';
-                    if (entity.state === 'on') return 'EMPTY CONFIRMED · no motion for 10 minutes';
+                    if (entity.state === 'on') return 'EMPTY CONFIRMED · Dan away + no motion for 10 minutes';
+                    if (dan === 'on') return 'OCCUPIED · Dan presence confirms home';
                     if (motion) return 'OCCUPIED · motion detected';
-                    if (someoneHome) return 'NOT EMPTY · 10-minute motion-free confirmation pending';
-                    return 'NOT CONFIRMED EMPTY · waiting for motion-free confirmation';
+                    if (someoneHome) return 'NOT EMPTY · waiting for 10-minute no-motion confirmation';
+                    return 'NOT CONFIRMED EMPTY · check Dan presence and motion';
                   ]]]
                 tap_action:
                   action: more-info
@@ -1013,13 +1017,13 @@ views:
                               - entity: sensor.energy_house_empty_check
                                 name: Why not empty?
                               - entity: binary_sensor.energy_someone_home
-                                name: Not confirmed empty (motion-based inference)
+                                name: Not confirmed empty (Dan + motion)
                               - entity: binary_sensor.energy_motion_detected
                                 name: Motion detected (deciding signal)
                               - entity: binary_sensor.energy_entry_contact_open
                                 name: Entry contact open (diagnostic)
                               - entity: binary_sensor.dan_presence_combined
-                                name: Dan phone presence (diagnostic only)
+                                name: Dan phone presence (required condition)
                               - entity: binary_sensor.anca_presence_combined
                                 name: Anca phone presence (confirmation only)
                           - type: history-graph
@@ -1053,22 +1057,23 @@ views:
                             content: >
                               **What this status means**
 
-                              ON = no monitored motion has been detected for 10
-                              continuous minutes, with all six motion sensors online.
+                              ON = Dan reports away AND no monitored motion has
+                              been detected for 10 continuous minutes, with all six
+                              motion sensors online.
 
-                              OFF = motion has been detected, or the ten-minute
-                              motion-free empty confirmation has not finished.
-                              Unavailable = at least one monitored motion sensor is
-                              unavailable. The thermostat then safely uses the home
-                              target rather than assuming the apartment is empty.
+                              OFF = Dan reports home, motion has been detected, or
+                              the ten-minute no-motion confirmation has not finished.
+                              Unavailable = Dan's presence or at least one motion
+                              sensor is unavailable. The thermostat safely uses the
+                              home target rather than assuming the apartment is empty.
 
                               **What is included**
 
-                              Deciding signal: kitchen, small bedroom, bathroom,
-                              big bedroom, hall and living room motion sensors.
-                              Anca's phone presence is shown as confirmation only;
-                              Dan's phone presence is diagnostic only. Neither phone
-                              signal changes the inferred home/away state.
+                              Required inputs: Dan's phone presence and the kitchen,
+                              small bedroom, bathroom, big bedroom, hall and living
+                              room motion sensors. Anca's phone presence is shown as
+                              confirmation/diagnostics only and does not change the
+                              inferred home/away state.
 
                               Entry contacts are shown for diagnosis only and do
                               not affect the empty result.
@@ -1695,7 +1700,7 @@ views:
                               content: |
                                 **Master switch:** Automatic schedule must be ON for Home Assistant to manage the thermostat target. OFF pauses automatic target changes.
 
-                                **Home occupancy:** Motion is the deciding signal. Any motion in the kitchen, small bedroom, bathroom, big bedroom, hall or living room indicates that the apartment is occupied. The away target is selected only after 10 continuous minutes with no motion and while all six motion sensors are available. If any motion sensor is unavailable, the home target is used as a safe fallback. Anca's phone presence is shown as confirmation only; Dan's phone presence is diagnostic only. Neither phone signal determines occupancy. The active calendar event **Eva - vacanta** also selects the home target.
+                                **Home occupancy:** Dan's combined phone-presence sensor and the six room-motion sensors decide occupancy. Dan reporting home keeps the home target active. The away target is selected only when Dan reports away AND there has been no motion in the kitchen, small bedroom, bathroom, big bedroom, hall or living room for 10 continuous minutes, with all six motion sensors available. If Dan's presence or any motion sensor is unavailable, the home target is used as a safe fallback. Anca's phone presence is confirmation/diagnostic information only and never decides occupancy. The active calendar event **Eva - vacanta** also selects the home target.
 
                                 **Daily overnight:** Every day, between the adjustable start and end times, the overnight target is used instead of the home/away target. This rule has no calendar exception.
 
