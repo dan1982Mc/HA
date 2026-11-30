@@ -877,12 +877,6 @@ template:
         icon: mdi:clipboard-check-outline
         state: >
           {% set reasons = [] %}
-          {% if is_state('binary_sensor.anca_presence_combined', 'on') %}
-            {% set reasons = reasons + ['Anca presence is home'] %}
-          {% endif %}
-          {% if is_state('binary_sensor.dan_presence_combined', 'on') %}
-            {% set reasons = reasons + ['Dan presence is home'] %}
-          {% endif %}
           {% set motion_ids = [
             'binary_sensor.kitchen_motion_sensor',
             'binary_sensor.small_bedroom_motion_occupancy',
@@ -891,61 +885,66 @@ template:
             'binary_sensor.hal_motion_all',
             'binary_sensor.living_room_motion_all'
           ] %}
+          {% set motion_ns = namespace(online=0, active=0) %}
           {% for item in expand(motion_ids) %}
-            {% if item.state == 'on' %}
-              {% set reasons = reasons + [item.name ~ ' detects motion'] %}
-            {% elif item.state in ['unknown', 'unavailable'] %}
+            {% if item.state in ['on', 'off'] %}
+              {% set motion_ns.online = motion_ns.online + 1 %}
+              {% if item.state == 'on' %}
+                {% set motion_ns.active = motion_ns.active + 1 %}
+                {% set reasons = reasons + [item.name ~ ' detects motion'] %}
+              {% endif %}
+            {% else %}
               {% set reasons = reasons + [item.name ~ ' unavailable'] %}
             {% endif %}
           {% endfor %}
-          {% if states('binary_sensor.anca_presence_combined') in ['unknown', 'unavailable'] %}
-            {% set reasons = reasons + ['Anca presence unavailable'] %}
+          {% if motion_ns.active == 0 %}
+            {% set reasons = reasons + ['No motion currently detected; the 10-minute empty confirmation is running'] %}
           {% endif %}
-          {% if states('binary_sensor.dan_presence_combined') in ['unknown', 'unavailable'] %}
-            {% set reasons = reasons + ['Dan presence unavailable'] %}
+          {% if motion_ns.online < (motion_ids | count) %}
+            {% set reasons = reasons + ['Motion sensor coverage incomplete; empty status is blocked'] %}
           {% endif %}
-          {{ reasons | join('; ') if reasons | count > 0 else 'No people or motion detected; empty confirmation pending' }}
+          {% set anca_state = states('binary_sensor.anca_presence_combined') %}
+          {% if anca_state == 'on' %}
+            {% set reasons = reasons + ['Anca phone confirms home (confirmation only)'] %}
+          {% elif anca_state == 'off' %}
+            {% set reasons = reasons + ['Anca phone reports away (not used for occupancy)'] %}
+          {% else %}
+            {% set reasons = reasons + ['Anca phone confirmation unavailable'] %}
+          {% endif %}
+          {% set dan_state = states('binary_sensor.dan_presence_combined') %}
+          {% if dan_state == 'on' %}
+            {% set reasons = reasons + ['Dan phone confirms home (diagnostic only)'] %}
+          {% elif dan_state == 'off' %}
+            {% set reasons = reasons + ['Dan phone reports away (diagnostic only)'] %}
+          {% else %}
+            {% set reasons = reasons + ['Dan phone status unavailable (diagnostic only)'] %}
+          {% endif %}
+          {{ reasons | join('; ') if reasons | count > 0 else 'Occupancy is inferred from motion only' }}
         attributes:
           people_away: >
             {{ is_state('binary_sensor.anca_presence_combined', 'off')
                and is_state('binary_sensor.dan_presence_combined', 'off') }}
+          anca_phone_confirmation: "{{ states('binary_sensor.anca_presence_combined') }}"
+          dan_phone_diagnostic: "{{ states('binary_sensor.dan_presence_combined') }}"
           entry_contact_open: "{{ is_state('binary_sensor.energy_entry_contact_open', 'on') }}"
-
   - binary_sensor:
-      # Existing combined presence sensors are the primary source of truth.
-      # In the existing automations, ON means the person has arrived/home;
-      # OFF means away. The empty-house sensor therefore requires BOTH OFF.
-      - name: Energy Shower Start Conditions Met
-        unique_id: energy_shower_start_conditions_met
-        icon: mdi:shower
-        availability: >
-          {{ is_number(states('sensor.thermometer_living_humidity'))
-             and states('light.bathroom_lights_all') in ['on', 'off']
-             and states('binary_sensor.bathroom_door_contact') in ['on', 'off'] }}
-        state: >
-          {{ states('sensor.thermometer_living_humidity') | float(0) > 85
-             and is_state('light.bathroom_lights_all', 'on')
-             and is_state('binary_sensor.bathroom_door_contact', 'off') }}
-
-      - name: Energy Someone Home
-        unique_id: energy_someone_home
-        icon: mdi:home-account
-        availability: >
-          {{ states('binary_sensor.anca_presence_combined') in ['on', 'off']
-             and states('binary_sensor.dan_presence_combined') in ['on', 'off'] }}
-        state: >
-          {{ is_state('binary_sensor.anca_presence_combined', 'on')
-             or is_state('binary_sensor.dan_presence_combined', 'on') }}
-
-      # Motion is an optional safety override, NOT a dependency for availability.
-      # Any monitored motion reporting ON means occupied. Unknown/unavailable
-      # motion entities are skipped and reported by Energy House Empty Check.
-      # This prevents one offline motion sensor from making the whole house
-      # occupancy result unavailable. Combined person-presence sensors remain
-      # the authoritative source for whether someone is home.
+      # Motion is the sole deciding source for inferred home occupancy.
+      # All six monitored motion sensors must be online. Any sensor outage makes
+      # the result unavailable so the thermostat safely uses the home target.
+      # Phone-presence entities are retained as confirmation/diagnostics only.
       - name: Energy Motion Detected
         unique_id: energy_motion_detected
         icon: mdi:motion-sensor
+        availability: >
+          {% set motion_ids = [
+            'binary_sensor.kitchen_motion_sensor',
+            'binary_sensor.small_bedroom_motion_occupancy',
+            'binary_sensor.bathroom_motion_occupancy',
+            'binary_sensor.big_bedroom_motion_occupancy',
+            'binary_sensor.hal_motion_all',
+            'binary_sensor.living_room_motion_all'
+          ] %}
+          {{ expand(motion_ids) | selectattr('state', 'in', ['on', 'off']) | list | count == (motion_ids | count) }}
         state: >
           {% set motion_ids = [
             'binary_sensor.kitchen_motion_sensor',
@@ -957,9 +956,30 @@ template:
           ] %}
           {{ expand(motion_ids) | selectattr('state', 'eq', 'on') | list | count > 0 }}
 
+      # "Someone home" means motion has been detected recently, or the
+      # 10-minute motion-free empty confirmation has not completed yet.
+      - name: Energy Someone Home
+        unique_id: energy_someone_home
+        icon: mdi:home-account
+        availability: >
+          {{ states('binary_sensor.energy_house_empty') in ['on', 'off'] }}
+        state: >
+          {{ is_state('binary_sensor.energy_house_empty', 'off') }}
+
+      # Empty is confirmed only after 10 uninterrupted minutes without motion.
+      # Phone presence does not affect the result. Unavailable motion coverage
+      # blocks an empty result and is handled as occupied by the thermostat.
+      - name: Energy House Empty
+        unique_id: energy_house_empty
+        icon: mdi:home-export-outline
+        availability: >
+          {{ states('binary_sensor.energy_motion_detected') in ['on', 'off'] }}
+        state: >
+          {{ is_state('binary_sensor.energy_motion_detected', 'off') }}
+        delay_on: "00:10:00"
+
       # Contact sensors are retained as diagnostics, but do NOT block the
-      # empty-house state. A door/window left open should not make an empty
-      # apartment appear occupied indefinitely.
+      # empty-house state. A door/window left open should not imply occupancy.
       - name: Energy Entry Contact Open
         unique_id: energy_entry_contact_open
         icon: mdi:door-open
@@ -969,23 +989,6 @@ template:
         state: >
           {{ is_state('binary_sensor.contactsensor_rear_door_2', 'on')
              or is_state('binary_sensor.contactsensor_front_door_2', 'on') }}
-
-      # Empty = both combined person-presence sensors report away AND no
-      # monitored motion sensor currently reports ON. Availability depends
-      # ONLY on the two authoritative combined presence sensors. An offline
-      # motion sensor must not make this entity unavailable; it is listed in
-      # Energy House Empty Check instead. Entry contacts are diagnostics only.
-      - name: Energy House Empty
-        unique_id: energy_house_empty
-        icon: mdi:home-export-outline
-        availability: >
-          {{ states('binary_sensor.anca_presence_combined') in ['on', 'off']
-             and states('binary_sensor.dan_presence_combined') in ['on', 'off'] }}
-        state: >
-          {{ is_state('binary_sensor.anca_presence_combined', 'off')
-             and is_state('binary_sensor.dan_presence_combined', 'off')
-             and is_state('binary_sensor.energy_motion_detected', 'off') }}
-        delay_on: "00:10:00"
 
       - name: Energy Thermostat Heating
         unique_id: energy_thermostat_heating
@@ -3256,9 +3259,9 @@ automation:
                 target:
                   entity_id: input_boolean.thermostat_schedule_times_initialized
       - variables:
-          # Use the same aggregate as the Energy dashboard: Dan + Anca presence
-          # plus the six monitored room-motion sensors. Unknown/unavailable is
-          # treated as occupied, so a sensor outage cannot select the away target.
+          # Motion is the sole deciding occupancy signal. Phone-presence entities
+          # are confirmation/diagnostic only and never select home or away.
+          # Unavailable motion coverage safely keeps the home target active.
           base_target: >-
             {% set eva_vacanta = is_state('calendar.eva_vacante', 'on')
               and state_attr('calendar.eva_vacante', 'message') == 'Eva - vacanta' %}
