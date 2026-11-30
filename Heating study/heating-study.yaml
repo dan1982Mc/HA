@@ -1,0 +1,42 @@
+# Dedicated Heating Study dashboard — uses one custom card to query Recorder history.
+title: Heating Study
+views:
+  - title: Weekly table
+    path: weekly
+    icon: mdi:thermometer-lines
+    type: panel
+    cards:
+      - type: custom:heating-study-history-card
+        title: Seven-day temperature study
+        days: 7
+
+  - title: History graphs
+    path: graphs
+    icon: mdi:chart-line
+    type: masonry
+    cards:
+      - type: markdown
+        title: Existing Recorder history
+        content: >-
+          These native graphs show the stored history of the original sensors. They include
+          readings from before the study card was installed, subject to Recorder retention and
+          exclusions. The table on the Weekly table tab aligns the same history to quarter-hour
+          timestamps and separates each calendar date.
+      - type: history-graph
+        title: Room temperatures — last 7 days
+        hours_to_show: 168
+        entities:
+          - entity: sensor.tstat_838e9c_current_temperature
+            name: Living room / T6
+          - entity: sensor.miaomiaoce_t2_da88_temperature
+            name: Big bedroom
+          - entity: sensor.miaomiaoce_t2_8089_temperature
+            name: Eva bedroom
+          - entity: sensor.meter_53c4
+            name: Dining (radiator-side reference)
+      - type: history-graph
+        title: Thermostat — target and heating operation
+        hours_to_show: 168
+        entities:
+          - entity: climate.tstat_838e9c_lyric_t6_thermostat
+            name: T6 thermostat
