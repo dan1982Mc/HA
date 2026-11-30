@@ -877,24 +877,24 @@ template:
         icon: mdi:clipboard-check-outline
         state: >
           {% set reasons = [] %}
-          {% set motion_ids = [
-            'binary_sensor.kitchen_motion_sensor',
-            'binary_sensor.small_bedroom_motion_occupancy',
-            'binary_sensor.bathroom_motion_occupancy',
-            'binary_sensor.big_bedroom_motion_occupancy',
-            'binary_sensor.hal_motion_all',
-            'binary_sensor.living_room_motion_all'
+          {% set motion_states = [
+            ('Kitchen', states('binary_sensor.kitchen_motion_sensor')),
+            ('Small bedroom', states('binary_sensor.small_bedroom_motion_occupancy')),
+            ('Bathroom', states('binary_sensor.bathroom_motion_occupancy')),
+            ('Big bedroom', states('binary_sensor.big_bedroom_motion_occupancy')),
+            ('Hall', states('binary_sensor.hal_motion_all')),
+            ('Living room', states('binary_sensor.living_room_motion_all'))
           ] %}
           {% set motion_ns = namespace(online=0, active=0) %}
-          {% for item in expand(motion_ids) %}
-            {% if item.state in ['on', 'off'] %}
+          {% for motion in motion_states %}
+            {% if motion[1] in ['on', 'off'] %}
               {% set motion_ns.online = motion_ns.online + 1 %}
-              {% if item.state == 'on' %}
+              {% if motion[1] == 'on' %}
                 {% set motion_ns.active = motion_ns.active + 1 %}
-                {% set reasons = reasons + [item.name ~ ' detects motion'] %}
+                {% set reasons = reasons + [motion[0] ~ ' detects motion'] %}
               {% endif %}
             {% else %}
-              {% set reasons = reasons + [item.name ~ ' unavailable'] %}
+              {% set reasons = reasons + [motion[0] ~ ' unavailable (' ~ motion[1] ~ ')'] %}
             {% endif %}
           {% endfor %}
           {% if motion_ns.active == 0 %}
@@ -948,25 +948,19 @@ template:
         unique_id: energy_motion_detected
         icon: mdi:motion-sensor
         availability: >
-          {% set motion_ids = [
-            'binary_sensor.kitchen_motion_sensor',
-            'binary_sensor.small_bedroom_motion_occupancy',
-            'binary_sensor.bathroom_motion_occupancy',
-            'binary_sensor.big_bedroom_motion_occupancy',
-            'binary_sensor.hal_motion_all',
-            'binary_sensor.living_room_motion_all'
-          ] %}
-          {{ expand(motion_ids) | selectattr('state', 'in', ['on', 'off']) | list | count == (motion_ids | count) }}
+          {{ states('binary_sensor.kitchen_motion_sensor') in ['on', 'off']
+             and states('binary_sensor.small_bedroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.bathroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.big_bedroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.hal_motion_all') in ['on', 'off']
+             and states('binary_sensor.living_room_motion_all') in ['on', 'off'] }}
         state: >
-          {% set motion_ids = [
-            'binary_sensor.kitchen_motion_sensor',
-            'binary_sensor.small_bedroom_motion_occupancy',
-            'binary_sensor.bathroom_motion_occupancy',
-            'binary_sensor.big_bedroom_motion_occupancy',
-            'binary_sensor.hal_motion_all',
-            'binary_sensor.living_room_motion_all'
-          ] %}
-          {{ expand(motion_ids) | selectattr('state', 'eq', 'on') | list | count > 0 }}
+          {{ is_state('binary_sensor.kitchen_motion_sensor', 'on')
+             or is_state('binary_sensor.small_bedroom_motion_occupancy', 'on')
+             or is_state('binary_sensor.bathroom_motion_occupancy', 'on')
+             or is_state('binary_sensor.big_bedroom_motion_occupancy', 'on')
+             or is_state('binary_sensor.hal_motion_all', 'on')
+             or is_state('binary_sensor.living_room_motion_all', 'on') }}
 
       # "Someone home" means Dan reports home, motion is detected, or the
       # required 10-minute empty confirmation has not completed.
