@@ -982,14 +982,14 @@ views:
                 label: |
                   [[[
                     if (!entity || ['unknown', 'unavailable'].includes(entity.state)) {
-                      return 'STATUS UNAVAILABLE · both presence sensors must report';
+                      return 'STATUS UNAVAILABLE · check all six motion sensors';
                     }
                     const someoneHome = states['binary_sensor.energy_someone_home']?.state === 'on';
                     const motion = states['binary_sensor.energy_motion_detected']?.state === 'on';
-                    if (entity.state === 'on') return 'EMPTY CONFIRMED · no presence or selected motion for 10 minutes';
-                    if (someoneHome) return 'OCCUPIED · a person-presence sensor reports home';
-                    if (motion) return 'NOT EMPTY · selected room motion detected';
-                    return 'NOT CONFIRMED EMPTY · waiting for both presence sensors and 10-minute check';
+                    if (entity.state === 'on') return 'EMPTY CONFIRMED · no motion for 10 minutes';
+                    if (motion) return 'OCCUPIED · motion detected';
+                    if (someoneHome) return 'NOT EMPTY · 10-minute motion-free confirmation pending';
+                    return 'NOT CONFIRMED EMPTY · waiting for motion-free confirmation';
                   ]]]
                 tap_action:
                   action: more-info
@@ -1007,21 +1007,21 @@ views:
                             title: Home state
                             entities:
                               - entity: binary_sensor.energy_house_empty
-                                name: Home empty (10-minute confirmation)
+                                name: Home empty (10-minute motion-free confirmation)
                               - entity: sensor.energy_house_empty_hours_today
                                 name: Empty hours today
                               - entity: sensor.energy_house_empty_check
                                 name: Why not empty?
                               - entity: binary_sensor.energy_someone_home
-                                name: Someone home (combined presence)
+                                name: Not confirmed empty (motion-based inference)
                               - entity: binary_sensor.energy_motion_detected
-                                name: Motion detected
+                                name: Motion detected (deciding signal)
                               - entity: binary_sensor.energy_entry_contact_open
                                 name: Entry contact open (diagnostic)
                               - entity: binary_sensor.dan_presence_combined
-                                name: Dan presence
+                                name: Dan phone presence (diagnostic only)
                               - entity: binary_sensor.anca_presence_combined
-                                name: Anca presence
+                                name: Anca phone presence (confirmation only)
                           - type: history-graph
                             title: Empty home vs electricity demand · 24 hours
                             hours_to_show: 24
@@ -1053,29 +1053,25 @@ views:
                             content: >
                               **What this status means**
 
-                              ON = the apartment has been confirmed empty for 10
-                              continuous minutes. Both combined person-presence
-                              sensors must be OFF, and none of the selected room
-                              motion sensors may be ON.
+                              ON = no monitored motion has been detected for 10
+                              continuous minutes, with all six motion sensors online.
 
-                              OFF = a person is reported home, motion is detected,
-                              or the ten-minute empty confirmation has not finished.
-                              Unavailable = one of the two person-presence sources
-                              cannot provide a valid ON/OFF state.
+                              OFF = motion has been detected, or the ten-minute
+                              motion-free empty confirmation has not finished.
+                              Unavailable = at least one monitored motion sensor is
+                              unavailable. The thermostat then safely uses the home
+                              target rather than assuming the apartment is empty.
 
                               **What is included**
 
-                              Presence: Dan and Anca combined presence sensors.
-                              Motion: kitchen, small bedroom, bathroom, big bedroom,
-                              hall and living room.
+                              Deciding signal: kitchen, small bedroom, bathroom,
+                              big bedroom, hall and living room motion sensors.
+                              Anca's phone presence is shown as confirmation only;
+                              Dan's phone presence is diagnostic only. Neither phone
+                              signal changes the inferred home/away state.
 
-                              Motion sensor unavailability is listed in the
-                              diagnostic reason, but does not itself block the
-                              empty result. Entry contacts are shown for diagnosis
-                              only and do not affect the empty result.
-
-                              This is an energy-analysis indicator only; it does
-                              not control heating, lights or appliances.
+                              Entry contacts are shown for diagnosis only and do
+                              not affect the empty result.
                 styles:
                   card:
                     - min-height: 68px
@@ -1699,7 +1695,7 @@ views:
                               content: |
                                 **Master switch:** Automatic schedule must be ON for Home Assistant to manage the thermostat target. OFF pauses automatic target changes.
 
-                                **Home occupancy:** The home target is used whenever the Energy dashboard does not confirm the apartment empty. This includes Dan and Anca's combined presence sensors plus monitored motion in the kitchen, small bedroom, bathroom, big bedroom, hall and living room. The dashboard requires 10 minutes with both people away and no monitored motion before switching to the away target. If the occupancy aggregate is unavailable, the home target is used as a safe fallback. The active calendar event **Eva - vacanta** also selects the home target.
+                                **Home occupancy:** Motion is the deciding signal. Any motion in the kitchen, small bedroom, bathroom, big bedroom, hall or living room indicates that the apartment is occupied. The away target is selected only after 10 continuous minutes with no motion and while all six motion sensors are available. If any motion sensor is unavailable, the home target is used as a safe fallback. Anca's phone presence is shown as confirmation only; Dan's phone presence is diagnostic only. Neither phone signal determines occupancy. The active calendar event **Eva - vacanta** also selects the home target.
 
                                 **Daily overnight:** Every day, between the adjustable start and end times, the overnight target is used instead of the home/away target. This rule has no calendar exception.
 
