@@ -903,29 +903,30 @@ template:
           {% if motion_ns.online < (motion_ids | count) %}
             {% set reasons = reasons + ['Motion sensor coverage incomplete; empty status is blocked'] %}
           {% endif %}
-          {% set anca_state = states('binary_sensor.anca_presence_combined') %}
-          {% if anca_state == 'on' %}
-            {% set reasons = reasons + ['Anca phone confirms home (confirmation only)'] %}
-          {% elif anca_state == 'off' %}
-            {% set reasons = reasons + ['Anca phone reports away (not used for occupancy)'] %}
-          {% else %}
-            {% set reasons = reasons + ['Anca phone confirmation unavailable'] %}
-          {% endif %}
           {% set dan_state = states('binary_sensor.dan_presence_combined') %}
           {% if dan_state == 'on' %}
-            {% set reasons = reasons + ['Dan phone confirms home (diagnostic only)'] %}
+            {% set reasons = reasons + ['Dan phone reports home (required occupancy condition)'] %}
           {% elif dan_state == 'off' %}
-            {% set reasons = reasons + ['Dan phone reports away (diagnostic only)'] %}
+            {% set reasons = reasons + ['Dan phone reports away (required for empty confirmation)'] %}
           {% else %}
-            {% set reasons = reasons + ['Dan phone status unavailable (diagnostic only)'] %}
+            {% set reasons = reasons + ['Dan phone status unavailable; empty status is blocked'] %}
           {% endif %}
-          {{ reasons | join('; ') if reasons | count > 0 else 'Occupancy is inferred from motion only' }}
+          {% set anca_state = states('binary_sensor.anca_presence_combined') %}
+          {% if anca_state == 'on' %}
+            {% set reasons = reasons + ['Anca phone confirms home (confirmation only; does not decide occupancy)'] %}
+          {% elif anca_state == 'off' %}
+            {% set reasons = reasons + ['Anca phone reports away (confirmation only; does not decide occupancy)'] %}
+          {% else %}
+            {% set reasons = reasons + ['Anca phone confirmation unavailable (no effect on occupancy)'] %}
+          {% endif %}
+          {{ reasons | join('; ') if reasons | count > 0 else 'Occupancy is inferred from Dan presence and motion only' }}
         attributes:
           people_away: >
             {{ is_state('binary_sensor.anca_presence_combined', 'off')
                and is_state('binary_sensor.dan_presence_combined', 'off') }}
           anca_phone_confirmation: "{{ states('binary_sensor.anca_presence_combined') }}"
           dan_phone_diagnostic: "{{ states('binary_sensor.dan_presence_combined') }}"
+          dan_presence_required: "{{ states('binary_sensor.dan_presence_combined') }}"
           entry_contact_open: "{{ is_state('binary_sensor.energy_entry_contact_open', 'on') }}"
   - binary_sensor:
       - name: Energy Shower Start Conditions Met
@@ -940,10 +941,9 @@ template:
              and is_state('light.bathroom_lights_all', 'on')
              and is_state('binary_sensor.bathroom_door_contact', 'off') }}
 
-      # Motion is the sole deciding source for inferred home occupancy.
-      # All six monitored motion sensors must be online. Any sensor outage makes
-      # the result unavailable so the thermostat safely uses the home target.
-      # Phone-presence entities are retained as confirmation/diagnostics only.
+      # Dan presence and room motion are the deciding occupancy inputs.
+      # All six monitored motion sensors and Dan's presence must be online.
+      # Anca's phone is confirmation/diagnostic only.
       - name: Energy Motion Detected
         unique_id: energy_motion_detected
         icon: mdi:motion-sensor
@@ -968,8 +968,8 @@ template:
           ] %}
           {{ expand(motion_ids) | selectattr('state', 'eq', 'on') | list | count > 0 }}
 
-      # "Someone home" means motion has been detected recently, or the
-      # 10-minute motion-free empty confirmation has not completed yet.
+      # "Someone home" means Dan reports home, motion is detected, or the
+      # required 10-minute empty confirmation has not completed.
       - name: Energy Someone Home
         unique_id: energy_someone_home
         icon: mdi:home-account
@@ -978,16 +978,18 @@ template:
         state: >
           {{ is_state('binary_sensor.energy_house_empty', 'off') }}
 
-      # Empty is confirmed only after 10 uninterrupted minutes without motion.
-      # Phone presence does not affect the result. Unavailable motion coverage
-      # blocks an empty result and is handled as occupied by the thermostat.
+      # Empty requires Dan to report away AND all six motion sensors to be
+      # online with no motion for 10 uninterrupted minutes. Anca is diagnostic
+      # only. If Dan or a motion sensor is unavailable, do not assume the home empty.
       - name: Energy House Empty
         unique_id: energy_house_empty
         icon: mdi:home-export-outline
         availability: >
-          {{ states('binary_sensor.energy_motion_detected') in ['on', 'off'] }}
+          {{ states('binary_sensor.energy_motion_detected') in ['on', 'off']
+             and states('binary_sensor.dan_presence_combined') in ['on', 'off'] }}
         state: >
-          {{ is_state('binary_sensor.energy_motion_detected', 'off') }}
+          {{ is_state('binary_sensor.energy_motion_detected', 'off')
+             and is_state('binary_sensor.dan_presence_combined', 'off') }}
         delay_on: "00:10:00"
 
       # Contact sensors are retained as diagnostics, but do NOT block the
@@ -3271,9 +3273,9 @@ automation:
                 target:
                   entity_id: input_boolean.thermostat_schedule_times_initialized
       - variables:
-          # Motion is the sole deciding occupancy signal. Phone-presence entities
-          # are confirmation/diagnostic only and never select home or away.
-          # Unavailable motion coverage safely keeps the home target active.
+          # Dan presence and the six motion sensors decide occupancy.
+          # Anca's phone is confirmation/diagnostic only and never selects home/away.
+          # If Dan or motion coverage is unavailable, the home target is the safe fallback.
           base_target: >-
             {% set eva_vacanta = is_state('calendar.eva_vacante', 'on')
               and state_attr('calendar.eva_vacante', 'message') == 'Eva - vacanta' %}
