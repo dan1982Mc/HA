@@ -33,10 +33,127 @@ views:
           - entity: sensor.miaomiaoce_t2_8089_temperature
             name: Eva bedroom
           - entity: sensor.meter_53c4
-            name: Dining (radiator-side reference)
+            name: Small bedroom
+          - entity: sensor.2e_echo_dot_dan_temperature
+            name: Echo living room (secondary)
+          - entity: sensor.dan_s_echo_dot_temperature
+            name: Echo Eva bedroom (secondary)
+          - entity: sensor.heating_study_outdoor_temperature
+            name: Outdoor temperature
       - type: history-graph
         title: Thermostat — target and heating operation
         hours_to_show: 168
         entities:
           - entity: climate.tstat_838e9c_lyric_t6_thermostat
             name: T6 thermostat
+
+  - title: Period comparison
+    path: comparison
+    icon: mdi:chart-box-multiple
+    type: panel
+    cards:
+      - type: custom:heating-study-comparison-card
+        title: Compare weeks and months
+        heating_degree_day_base: 18
+
+  - title: Experiment settings
+    path: experiments
+    icon: mdi:flask-outline
+    type: masonry
+    cards:
+      - type: markdown
+        title: Test tracking
+        content: >-
+          Give each thermostat configuration a clear experiment name (for example
+          Baseline, Test A or Test B). Turn experiment recording on before the test
+          starts. Changes to targets, schedules, boost settings and the thermostat
+          target are timestamped in the configuration log and can be exported from
+          the Weekly table. Set the outdoor thermometer entity when it is installed.
+      - type: entities
+        title: Experiment and outdoor thermometer
+        show_header_toggle: false
+        entities:
+          - entity: input_text.heating_study_experiment_name
+            name: Experiment name
+          - entity: input_boolean.heating_study_experiment_active
+            name: Record this experiment
+          - entity: input_text.heating_study_outdoor_sensor_entity
+            name: Outdoor thermometer entity ID
+      - type: entities
+        title: Thermostat targets and schedule
+        show_header_toggle: false
+        entities:
+          - entity: input_boolean.thermostat_heating_schedule_enabled
+          - entity: input_number.thermostat_target_home
+          - entity: input_number.thermostat_target_away
+          - entity: input_number.thermostat_target_weekday_night
+          - entity: input_datetime.thermostat_weekday_night_start
+          - entity: input_datetime.thermostat_weekday_night_end
+      - type: entities
+        title: Bedroom boost and window protection
+        show_header_toggle: false
+        entities:
+          - entity: input_boolean.thermostat_evening_bonus_enabled
+          - entity: input_datetime.thermostat_boost_window_start
+          - entity: input_datetime.thermostat_boost_window_end
+          - entity: input_number.thermostat_bedroom_boost_trigger_diff
+          - entity: input_number.thermostat_bedroom_boost_stop_diff
+          - entity: input_number.thermostat_bedroom_boost_duration
+          - entity: input_boolean.thermostat_window_protection_enabled
+
+  - title: Gas attribution
+    path: gas-attribution
+    icon: mdi:meter-gas
+    type: masonry
+    cards:
+      - type: markdown
+        title: Estimated gas split
+        content: >-
+          Total gas is measured at the household meter. Heating-mode gas is an
+          estimate: each meter increment is allocated by the time the T6 spent
+          heating in each mode between readings. The mode figures are not direct
+          boiler-flow measurements and start accumulating after this upgrade.
+      - type: statistics-graph
+        title: Daily gas and heating-mode usage · 30 days
+        chart_type: bar
+        period: day
+        days_to_show: 30
+        stat_types:
+          - change
+        entities:
+          - entity: sensor.slimmelezer_mini_gas_consumed
+            name: Total gas
+          - entity: sensor.slimmelezer_gas_heating_time_weighted
+            name: Estimated heating gas
+          - entity: sensor.heating_study_gas_boost
+            name: Boost gas estimate
+          - entity: sensor.heating_study_gas_window
+            name: Window-protection gas estimate
+      - type: entities
+        title: Estimated cumulative heating gas by mode
+        show_header_toggle: false
+        entities:
+          - entity: sensor.slimmelezer_mini_gas_consumed
+            name: Measured total gas
+          - entity: sensor.slimmelezer_gas_heating_time_weighted
+            name: All heating demand
+          - entity: sensor.slimmelezer_gas_outside_heating_time_weighted
+            name: Estimated gas outside heating demand
+          - entity: sensor.slimmelezer_gas_unclassified_time_weighted
+            name: Unclassified gas
+          - entity: sensor.heating_study_gas_normal_home
+            name: Normal home schedule
+          - entity: sensor.heating_study_gas_normal_away
+            name: Normal away schedule
+          - entity: sensor.heating_study_gas_normal_night
+            name: Normal overnight schedule
+          - entity: sensor.heating_study_gas_boost
+            name: Bedroom boost
+          - entity: sensor.heating_study_gas_window
+            name: Window protection
+          - entity: sensor.heating_study_gas_boost_window
+            name: Boost + window protection
+          - entity: sensor.heating_study_gas_manual
+            name: Manual / schedule disabled
+          - entity: sensor.heating_study_gas_unknown
+            name: Unknown mode

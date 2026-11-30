@@ -79,6 +79,12 @@ input_boolean:
   thermostat_window_open_override:
     name: Thermostat open-contact reduction active
     icon: mdi:window-open
+  thermostat_boost_times_initialized:
+    name: Thermostat boost window times initialized
+    icon: mdi:calendar-check
+  heating_study_experiment_active:
+    name: Heating Study experiment active
+    icon: mdi:flask
 
 timer:
   thermostat_evening_bonus:
@@ -108,6 +114,19 @@ input_select:
       - idle
       - unknown
     icon: mdi:thermostat
+  energy_gas_previous_control_mode:
+    name: Gas interval previous heating control mode
+    options:
+      - normal_home
+      - normal_away
+      - normal_night
+      - boost
+      - window
+      - boost_window
+      - manual
+      - unknown
+    initial: unknown
+    icon: mdi:thermostat-auto
 
 input_text:
   energy_manual_last_baseline_status:
@@ -123,6 +142,20 @@ input_text:
     name: Last completed energy activity
     max: 255
     mode: text
+  heating_study_experiment_name:
+    name: Heating Study experiment name
+    max: 60
+    mode: text
+    initial: Baseline
+  heating_study_outdoor_sensor_entity:
+    name: Heating Study outdoor thermometer entity
+    max: 100
+    mode: text
+  energy_gas_mode_interval_seconds:
+    name: Heating gas mode interval seconds
+    max: 255
+    mode: text
+    initial: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
 
 input_datetime:
   energy_manual_activity_started_at:
@@ -152,6 +185,15 @@ input_datetime:
   thermostat_evening_bonus_last_stopped:
     name: Thermostat overnight boost last stopped
     has_date: true
+    has_time: true
+
+  thermostat_boost_window_start:
+    name: Thermostat bedroom boost start time
+    has_date: false
+    has_time: true
+  thermostat_boost_window_end:
+    name: Thermostat bedroom boost end time
+    has_date: false
     has_time: true
 
 input_number:
@@ -511,6 +553,62 @@ input_number:
     mode: box
   energy_gas_time_weighted_shower_total_m3:
     name: Time-weighted shower gas total
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_normal_home_total_m3:
+    name: Estimated heating gas · Normal home schedule
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_normal_away_total_m3:
+    name: Estimated heating gas · Normal away schedule
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_normal_night_total_m3:
+    name: Estimated heating gas · Normal overnight schedule
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_boost_total_m3:
+    name: Estimated heating gas · Bedroom boost
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_window_total_m3:
+    name: Estimated heating gas · Window protection
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_boost_window_total_m3:
+    name: Estimated heating gas · Bedroom boost + window protection
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_manual_total_m3:
+    name: Estimated heating gas · Manual / automation disabled
+    min: 0
+    max: 1000000
+    step: 0.000001
+    mode: box
+    unit_of_measurement: m³
+  energy_gas_mode_unknown_total_m3:
+    name: Estimated heating gas · Unknown control mode
     min: 0
     max: 1000000
     step: 0.000001
@@ -1748,6 +1846,138 @@ template:
           reference_value: "{{ state_attr('sensor.energy_previous_year_monthly_reference', 'estimated_cost_eur') }}"
           reference_period: "{{ state_attr('sensor.energy_previous_year_monthly_reference', 'reference_period') }}"
 
+
+  - sensor:
+      - name: Heating Study Target Temperature
+        unique_id: heating_study_target_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ is_number(state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'temperature')) }}
+        state: >-
+          {{ state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'temperature') | float }}
+      - name: Heating Study Outdoor Temperature
+        unique_id: heating_study_outdoor_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {% set source = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {{ source.startswith('sensor.') and states(source) not in ['unknown', 'unavailable', 'none']
+             and is_number(states(source)) }}
+        state: >-
+          {% set source = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {{ states(source) | float }}
+      - name: Heating Study Gas Normal Home
+        unique_id: heating_study_gas_normal_home
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_normal_home_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Normal Away
+        unique_id: heating_study_gas_normal_away
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_normal_away_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Normal Night
+        unique_id: heating_study_gas_normal_night
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_normal_night_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Boost
+        unique_id: heating_study_gas_boost
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_boost_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Window
+        unique_id: heating_study_gas_window
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_window_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Boost Window
+        unique_id: heating_study_gas_boost_window
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_boost_window_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Manual
+        unique_id: heating_study_gas_manual
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_manual_total_m3') | float(0) | round(6) }}"
+      - name: Heating Study Gas Unknown
+        unique_id: heating_study_gas_unknown
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: "{{ states('input_number.energy_gas_mode_unknown_total_m3') | float(0) | round(6) }}"
+  - triggers:
+      - trigger: state
+        entity_id:
+          - input_text.heating_study_experiment_name
+          - input_boolean.heating_study_experiment_active
+          - input_text.heating_study_outdoor_sensor_entity
+          - input_number.thermostat_target_home
+          - input_number.thermostat_target_away
+          - input_number.thermostat_target_weekday_night
+          - input_number.thermostat_bedroom_boost_trigger_diff
+          - input_number.thermostat_bedroom_boost_stop_diff
+          - input_number.thermostat_bedroom_boost_duration
+          - input_datetime.thermostat_weekday_night_start
+          - input_datetime.thermostat_weekday_night_end
+          - input_datetime.thermostat_boost_window_start
+          - input_datetime.thermostat_boost_window_end
+          - input_boolean.thermostat_heating_schedule_enabled
+          - input_boolean.thermostat_evening_bonus_enabled
+          - input_boolean.thermostat_window_protection_enabled
+      - trigger: state
+        entity_id: climate.tstat_838e9c_lyric_t6_thermostat
+        attribute: temperature
+    sensor:
+      - name: Heating Study Experiment Configuration Log
+        unique_id: heating_study_experiment_configuration_log
+        icon: mdi:clipboard-text-clock
+        state: "{{ (this.state | int(0)) + 1 }}"
+        attributes:
+          events: >-
+            {% set previous = this.attributes.get('events', []) %}
+            {% set event = {
+              'timestamp': now().isoformat(),
+              'changed_entity': trigger.entity_id,
+              'experiment': states('input_text.heating_study_experiment_name'),
+              'active': is_state('input_boolean.heating_study_experiment_active', 'on'),
+              'outdoor_sensor': states('input_text.heating_study_outdoor_sensor_entity'),
+              'home_target_c': states('input_number.thermostat_target_home'),
+              'away_target_c': states('input_number.thermostat_target_away'),
+              'overnight_target_c': states('input_number.thermostat_target_weekday_night'),
+              'overnight_start': states('input_datetime.thermostat_weekday_night_start'),
+              'overnight_end': states('input_datetime.thermostat_weekday_night_end'),
+              'boost_start': states('input_datetime.thermostat_boost_window_start'),
+              'boost_end': states('input_datetime.thermostat_boost_window_end'),
+              'boost_enabled': states('input_boolean.thermostat_evening_bonus_enabled'),
+              'boost_trigger_diff_c': states('input_number.thermostat_bedroom_boost_trigger_diff'),
+              'boost_stop_diff_c': states('input_number.thermostat_bedroom_boost_stop_diff'),
+              'boost_duration_min': states('input_number.thermostat_bedroom_boost_duration'),
+              'window_protection_enabled': states('input_boolean.thermostat_window_protection_enabled'),
+              'schedule_enabled': states('input_boolean.thermostat_heating_schedule_enabled'),
+              'actual_target_c': state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'temperature')
+            } %}
+            {{ (previous + [event])[-50:] }}
+
 # ------------------------------------------------------------
 # MANUAL ACTIVITY START / STOP SCRIPTS
 # Only one session can run at a time. A session measures the
@@ -2975,6 +3205,18 @@ automation:
         entity_id: input_boolean.energy_shower_auto_active
         id: shower_state
       - trigger: state
+        entity_id:
+          - input_boolean.thermostat_heating_schedule_enabled
+          - input_boolean.thermostat_evening_bonus_enabled
+          - input_boolean.thermostat_window_open_override
+          - timer.thermostat_evening_bonus
+          - binary_sensor.energy_house_empty
+          - input_datetime.thermostat_weekday_night_start
+          - input_datetime.thermostat_weekday_night_end
+          - input_datetime.thermostat_boost_window_start
+          - input_datetime.thermostat_boost_window_end
+        id: control_mode
+      - trigger: state
         entity_id: sensor.slimmelezer_mini_gas_consumed
         id: gas_meter
     conditions:
@@ -2992,7 +3234,31 @@ automation:
                as_timestamp(now())) }}
           elapsed_seconds: >-
             {{ [(now_timestamp | float(0)) - (last_sample_timestamp | float(0)), 0] | max }}
-          previous_hvac_state: "{{ states('input_select.energy_gas_previous_hvac_state') }}"
+          previous_hvac_state: "{{ 'unknown' if trigger.id == 'startup' else states('input_select.energy_gas_previous_hvac_state') }}"
+          previous_control_mode: "{{ 'unknown' if trigger.id == 'startup' else states('input_select.energy_gas_previous_control_mode') }}"
+          current_control_mode: >-
+            {% set climate_ok = states('climate.tstat_838e9c_lyric_t6_thermostat') not in ['unknown', 'unavailable'] %}
+            {% set schedule = is_state('input_boolean.thermostat_heating_schedule_enabled', 'on') %}
+            {% set boost = is_state('timer.thermostat_evening_bonus', 'active') %}
+            {% set window = is_state('input_boolean.thermostat_window_open_override', 'on') %}
+            {% set clock = now().strftime('%H:%M:%S') %}
+            {% set night_start = states('input_datetime.thermostat_weekday_night_start') %}
+            {% set night_end = states('input_datetime.thermostat_weekday_night_end') %}
+            {% set overnight = night_start not in ['unknown', 'unavailable']
+              and night_end not in ['unknown', 'unavailable']
+              and ((night_start <= night_end and night_start <= clock < night_end)
+                or (night_start > night_end and (clock >= night_start or clock < night_end))) %}
+            {% set eva_vacanta = is_state('calendar.eva_vacante', 'on')
+              and state_attr('calendar.eva_vacante', 'message') == 'Eva - vacanta' %}
+            {{ 'unknown' if not climate_ok else
+               'manual' if not schedule else
+               'boost_window' if boost and window else
+               'boost' if boost else
+               'window' if window else
+               'normal_night' if overnight else
+               'normal_away' if is_state('binary_sensor.energy_house_empty', 'on') and not eva_vacanta else
+               'normal_home' }}
+          previous_mode_seconds: "{{ states('input_text.energy_gas_mode_interval_seconds') | from_json(default={}) }}"
           current_hvac_state: >-
             {{ 'heating' if state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') == 'heating'
                else 'idle' if state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') in ['idle', 'off']
@@ -3016,6 +3282,27 @@ automation:
                + (elapsed_seconds | float(0) if previous_shower_active == 'on' else 0) }}
           total_interval_seconds: >-
             {{ heating_seconds | float(0) + idle_seconds | float(0) + unknown_seconds | float(0) }}
+          mode_seconds: >-
+            {% set home = (previous_mode_seconds.get('normal_home', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_home' else 0) %}
+            {% set away = (previous_mode_seconds.get('normal_away', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_away' else 0) %}
+            {% set night = (previous_mode_seconds.get('normal_night', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_night' else 0) %}
+            {% set boost = (previous_mode_seconds.get('boost', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'boost' else 0) %}
+            {% set window = (previous_mode_seconds.get('window', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'window' else 0) %}
+            {% set boost_window = (previous_mode_seconds.get('boost_window', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'boost_window' else 0) %}
+            {% set manual = (previous_mode_seconds.get('manual', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'manual' else 0) %}
+            {% set unknown = (previous_mode_seconds.get('unknown', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'unknown' else 0) %}
+            {% set residual = [((heating_seconds | float(0)) - home - away - night - boost - window - boost_window - manual - unknown), 0] | max %}
+            {{ {
+              'normal_home': home,
+              'normal_away': away,
+              'normal_night': night,
+              'boost': boost,
+              'window': window,
+              'boost_window': boost_window,
+              'manual': manual,
+              'unknown': unknown + residual
+            } }}
+          mode_seconds_total: "{{ mode_seconds.values() | sum }}"
           heating_gas_delta: >-
             {{ ((gas_delta | float(0)) * (heating_seconds | float(0))
                 / (total_interval_seconds | float(1))) if total_interval_seconds | float(0) > 0 else 0 }}
@@ -3051,8 +3338,21 @@ automation:
                     - input_number.energy_gas_time_weighted_other_total_m3
                     - input_number.energy_gas_time_weighted_unknown_total_m3
                     - input_number.energy_gas_time_weighted_shower_total_m3
+                    - input_number.energy_gas_mode_normal_home_total_m3
+                    - input_number.energy_gas_mode_normal_away_total_m3
+                    - input_number.energy_gas_mode_normal_night_total_m3
+                    - input_number.energy_gas_mode_boost_total_m3
+                    - input_number.energy_gas_mode_window_total_m3
+                    - input_number.energy_gas_mode_boost_window_total_m3
+                    - input_number.energy_gas_mode_manual_total_m3
+                    - input_number.energy_gas_mode_unknown_total_m3
                 data:
                   value: 0
+              - service: input_text.set_value
+                target:
+                  entity_id: input_text.energy_gas_mode_interval_seconds
+                data:
+                  value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
               - service: input_boolean.turn_on
                 target:
                   entity_id: input_boolean.energy_gas_attribution_initialized
@@ -3095,6 +3395,19 @@ automation:
                       entity_id: input_number.energy_gas_time_weighted_shower_total_m3
                     data:
                       value: "{{ (states('input_number.energy_gas_time_weighted_shower_total_m3') | float(0) + shower_gas_delta | float(0)) | round(6) }}"
+
+                  - repeat:
+                      for_each: ["normal_home","normal_away","normal_night","boost","window","boost_window","manual","unknown"]
+                      sequence:
+                        - service: input_number.set_value
+                          target:
+                            entity_id: "{{ 'input_number.energy_gas_mode_' ~ repeat.item ~ '_total_m3' }}"
+                          data:
+                            value: >-
+                              {{ (states('input_number.energy_gas_mode_' ~ repeat.item ~ '_total_m3') | float(0)
+                                 + ((heating_gas_delta | float(0)) * (mode_seconds[repeat.item] | float(0))
+                                    / (mode_seconds_total | float(1)) if mode_seconds_total | float(0) > 0 else 0)) | round(6) }}
+
                   - service: input_number.set_value
                     target:
                       entity_id:
@@ -3104,6 +3417,11 @@ automation:
                         - input_number.energy_gas_interval_shower_seconds
                     data:
                       value: 0
+                  - service: input_text.set_value
+                    target:
+                      entity_id: input_text.energy_gas_mode_interval_seconds
+                    data:
+                      value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
                   - service: input_number.set_value
                     target:
                       entity_id: input_number.energy_gas_last_meter_m3
@@ -3131,6 +3449,11 @@ automation:
                   entity_id: input_number.energy_gas_interval_shower_seconds
                 data:
                   value: "{{ shower_seconds | round(0) }}"
+              - service: input_text.set_value
+                target:
+                  entity_id: input_text.energy_gas_mode_interval_seconds
+                data:
+                  value: "{{ mode_seconds | to_json }}"
               - if:
                   - condition: template
                     value_template: "{{ trigger.id == 'gas_meter' and gas_now | float(0) < gas_previous | float(0) }}"
@@ -3140,6 +3463,11 @@ automation:
                       entity_id: input_number.energy_gas_last_meter_m3
                     data:
                       value: "{{ gas_now }}"
+                  - service: input_text.set_value
+                    target:
+                      entity_id: input_text.energy_gas_mode_interval_seconds
+                    data:
+                      value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
       - service: input_datetime.set_datetime
         target:
           entity_id: input_datetime.energy_gas_interval_last_sample
@@ -3150,6 +3478,11 @@ automation:
           entity_id: input_select.energy_gas_previous_hvac_state
         data:
           option: "{{ current_hvac_state }}"
+      - service: input_select.select_option
+        target:
+          entity_id: input_select.energy_gas_previous_control_mode
+        data:
+          option: "{{ current_control_mode }}"
       - choose:
           - conditions:
               - condition: state
@@ -3212,6 +3545,8 @@ automation:
           - input_number.thermostat_target_weekday_night
           - input_datetime.thermostat_weekday_night_start
           - input_datetime.thermostat_weekday_night_end
+          - input_datetime.thermostat_boost_window_start
+          - input_datetime.thermostat_boost_window_end
       - trigger: state
         entity_id:
           - binary_sensor.kitchen_window_contact
@@ -3266,6 +3601,25 @@ automation:
               - action: input_boolean.turn_on
                 target:
                   entity_id: input_boolean.thermostat_schedule_times_initialized
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.thermostat_boost_times_initialized
+                state: "off"
+            sequence:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.thermostat_boost_window_start
+                data:
+                  time: "20:00:00"
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.thermostat_boost_window_end
+                data:
+                  time: "04:30:00"
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.thermostat_boost_times_initialized
       - variables:
           # Dan presence and the six motion sensors decide occupancy.
           # Anca's phone is confirmation/diagnostic only and never selects home/away.
@@ -3316,7 +3670,10 @@ automation:
                and small_bedroom <= reference }}
           boost_window_active: >-
             {% set current_time = now().strftime('%H:%M:%S') %}
-            {{ current_time >= '20:00:00' or current_time < '04:30:00' }}
+            {% set boost_start = states('input_datetime.thermostat_boost_window_start') %}
+            {% set boost_end = states('input_datetime.thermostat_boost_window_end') %}
+            {{ (boost_start <= boost_end and boost_start <= current_time < boost_end)
+               or (boost_start > boost_end and (current_time >= boost_start or current_time < boost_end)) }}
           window_open_long: >-
             {% set ids = [
               'binary_sensor.kitchen_window_contact',
@@ -3435,7 +3792,8 @@ automation:
                     {{ states('sensor.tstat_838e9c_current_temperature') | float(0) | round(1) }}°C.
                     Target increased by 1.5°C for up to
                     {{ states('input_number.thermostat_bedroom_boost_duration') | int(60) }} minutes,
-                    ending no later than 04:30.
+                    ending no later than
+                    {{ states('input_datetime.thermostat_boost_window_end') }}.
 
       # Apply a reduction after any one contact has stayed open for 10 minutes.
       # Keep it active until every listed contact has been closed for 10 minutes.

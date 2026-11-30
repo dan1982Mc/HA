@@ -23,9 +23,9 @@ views:
         | Big bedroom | {{ '%0.1f' | format(big) ~ '°C' if big is not none else '—' }} | {{ '%+.1f°C' | format(big - t6) if\
         \ big is not none and t6 is not none else '—' }} | {{ status(big, t6) }} |\n| Eva bedroom | {{ '%0.1f' | format(eva)\
         \ ~ '°C' if eva is not none else '—' }} | {{ '%+.1f°C' | format(eva - t6) if eva is not none and t6 is not none else\
-        \ '—' }} | {{ status(eva, t6) }} |\n| Dining* | {{ '%0.1f' | format(dining) ~ '°C' if dining is not none else '—'\
+        \ '—' }} | {{ status(eva, t6) }} |\n| Small bedroom* | {{ '%0.1f' | format(dining) ~ '°C' if dining is not none else '—'\
         \ }} | {{ '%+.1f°C' | format(dining - t6) if dining is not none and t6 is not none else '—' }} | Reference only |\n\
-        \n*Dining sensor is close to its radiator and a large window, so do not treat it as an unbiased room temperature.*\n"
+        \n*Small bedroom sensor is close to its radiator and a large window, so do not treat it as an unbiased room temperature.*\n"
     - type: markdown
       content: "## Recording status\n{% set rows = state_attr('sensor.heating_temperature_log', 'samples') or [] %}\n{% set\
         \ ns = namespace(valid=0, first='', last='') %}\n{% for row in rows %}\n  {% if row.date is defined %}\n    {% set\
@@ -46,7 +46,7 @@ views:
       - entity: sensor.miaomiaoce_t2_8089_temperature
         name: Eva bedroom
       - entity: sensor.meter_53c4
-        name: Dining (radiator side)
+        name: Small bedroom (radiator side)
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=0)).strftime('%A, %d %B %Y') }} · TODAY
@@ -65,27 +65,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=1)).strftime('%A, %d %B %Y') }} · YESTERDAY
@@ -104,27 +105,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=2)).strftime('%A, %d %B %Y') }}
@@ -143,27 +145,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=3)).strftime('%A, %d %B %Y') }}
@@ -182,27 +185,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=4)).strftime('%A, %d %B %Y') }}
@@ -221,27 +225,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=5)).strftime('%A, %d %B %Y') }}
@@ -260,27 +265,28 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
     - type: markdown
       content: |
         ## {{ (now() - timedelta(days=6)).strftime('%A, %d %B %Y') }}
@@ -299,24 +305,25 @@ views:
         {% macro diagnosis(row) -%}
           {%- set bg = row.big - row.t6 if row.big is not none and row.t6 is not none else none -%}
           {%- set eg = row.eva - row.t6 if row.eva is not none and row.t6 is not none else none -%}
-          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) -%}
-          {%- set any_gap = bg is not none or eg is not none -%}
+          {%- set dg = row.dining - row.t6 if row.dining is not none and row.t6 is not none else none -%}
+          {%- set cold = (bg is not none and bg <= -2) or (eg is not none and eg <= -2) or (dg is not none and dg <= -2) -%}
+          {%- set any_gap = bg is not none or eg is not none or dg is not none -%}
           {%- if not any_gap -%}No comparison data
           {%- elif row.action == 'heating' and cold -%}🔥 Heating · bedroom lag
           {%- elif row.action in ['idle', 'off'] and cold -%}⚠️ No heat call · bedroom cold
-          {%- elif bg is not none and eg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 -%}✅ Bedrooms balanced
+          {%- elif bg is not none and eg is not none and dg is not none and bg > -1 and bg < 1 and eg > -1 and eg < 1 and dg > -1 and dg < 1 -%}✅ Bedrooms balanced
           {%- else -%}🟡 Partial temperature gap
           {%- endif -%}
         {%- endmacro %}
-        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Dining* | Interpretation |
+        | Time | Heat demand | Target | T6 living | Big bedroom | Eva bedroom | Small bedroom* | Interpretation |
         |:--|:--|--:|--:|--:|--:|--:|:--|
         {% for row in rows %}
         {% if row.date is defined and row.date == day_key %}
-        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ '%0.1f' | format(row.dining) ~ '°C' if row.dining is not none else '—' }} | {{ diagnosis(row) }} |
+        | {{ row.time }} | {{ '🔥 HEATING' if row.action == 'heating' else (row.action | upper) }} | {{ '%0.1f' | format(row.target) ~ '°C' if row.target is not none else '—' }} | {{ '%0.1f' | format(row.t6) ~ '°C' if row.t6 is not none else '—' }} | {{ room_cell(row.big, row.t6) }} | {{ room_cell(row.eva, row.t6) }} | {{ room_cell(row.dining, row.t6) }} | {{ diagnosis(row) }} |
         {% endif %}
         {% endfor %}
         {% if ns.count == 0 %}
         No samples recorded for this date yet. The first reading arrives at the next quarter-hour.
         {% endif %}
 
-        *Dining is context only (sensor beside radiator/window); it is not used to assess bedroom balance.*
+        *Small bedroom is sensor.meter_53c4 and is included in the room-balance assessment.*
