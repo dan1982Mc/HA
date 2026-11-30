@@ -24,6 +24,9 @@ class HeatingStudyHistoryCard extends HTMLElement {
       interval: 15,
       entities: {
         t6: "sensor.tstat_838e9c_current_temperature",
+        t6Reference: "sensor.meter_4a50_temperature",
+        glassExtension: "sensor.meter_3826_temperature",
+        outdoorActual: "sensor.meter_7376_temperature",
         big: "sensor.miaomiaoce_t2_da88_temperature",
         eva: "sensor.miaomiaoce_t2_8089_temperature",
         small: "sensor.meter_53c4",
@@ -238,10 +241,14 @@ class HeatingStudyHistoryCard extends HTMLElement {
     for (let timestamp = start.getTime(); timestamp <= end.getTime(); timestamp += step) {
       const at = new Date(timestamp);
       const t6 = this._read(map, ids.t6, timestamp);
+      const t6Reference = this._read(map, ids.t6Reference, timestamp);
+      const glassExtension = this._read(map, ids.glassExtension, timestamp);
+      const outdoorActual = this._read(map, ids.outdoorActual, timestamp);
       const big = this._read(map, ids.big, timestamp);
       const eva = this._read(map, ids.eva, timestamp);
       const small = this._read(map, ids.small, timestamp);
-      const outdoor = this._read(map, ids.outdoor, timestamp);
+      const outdoorConfigured = this._read(map, ids.outdoor, timestamp);
+      const outdoor = outdoorActual.value !== null ? outdoorActual : outdoorConfigured;
       const echoLiving = this._read(map, ids.echoLiving, timestamp);
       const echoEva = this._read(map, ids.echoEva, timestamp);
       const climateState = this._stateAt(map[ids.climate] || [], timestamp);
@@ -269,7 +276,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const smallGap = small.value !== null && t6.value !== null ? Number((small.value - t6.value).toFixed(2)) : null;
       rows.push({
         timestamp, date: this._localDateKey(at), time: this._timeLabel(at),
-        t6: t6.value, t6Age: t6.age, big, eva, small, outdoor, echoLiving, echoEva,
+        t6: t6.value, t6Age: t6.age, t6Reference, glassExtension, outdoorActual, big, eva, small, outdoor, echoLiving, echoEva,
         gasMeter, gasHeating, gasHome, gasAway, gasNight, gasBoost, gasWindow, gasBoostWindow, gasManual, gasUnknown,
         target, action, controlMode, experimentName, experimentActive,
         bigGap, evaGap, smallGap,
@@ -322,6 +329,8 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const outdoorCell = this._temperatureCell(row.outdoor);
       const echoLivingCell = this._temperatureCell(row.echoLiving);
       const echoEvaCell = this._temperatureCell(row.echoEva);
+      const t6ReferenceCell = this._temperatureCell(row.t6Reference, row.t6, true);
+      const glassExtensionCell = this._temperatureCell(row.glassExtension, row.t6, true);
       const mode = this._escape(row.controlMode.replace(/_/g, " "));
       const experiment = row.experimentActive === "on" ? this._escape(row.experimentName || "Unnamed test") : "—";
       return `<tr>
@@ -332,9 +341,11 @@ class HeatingStudyHistoryCard extends HTMLElement {
         <td>${row.target === null ? '<span class="missing">—</span>' : `${row.target.toFixed(1)}°C`}</td>
         <td>${outdoorCell}</td>
         <td>${row.t6 === null ? '<span class="missing">—</span>' : `${row.t6.toFixed(1)}°C`}</td>
+        <td>${t6ReferenceCell}</td>
         <td>${bigCell}</td>
         <td>${evaCell}</td>
         <td>${smallCell}</td>
+        <td>${glassExtensionCell}</td>
         <td>${echoLivingCell}</td>
         <td>${echoEvaCell}</td>
         <td>${this._behaviour(row)}</td>
@@ -344,8 +355,8 @@ class HeatingStudyHistoryCard extends HTMLElement {
     return `<details class="day"${open}>
       <summary><span class="day-title">${this._escape(summary)}</span></summary>
       <div class="table-wrap"><table>
-        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside</th><th>T6 living</th><th>Big bedroom · Δ</th><th>Eva bedroom · Δ</th><th>Small bedroom · Δ</th><th>Echo living*</th><th>Echo Eva*</th><th>Interpretation</th></tr></thead>
-        <tbody>${body || '<tr><td colspan="13" class="missing">No recorder history in this date range.</td></tr>'}</tbody>
+        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside · rear sensor</th><th>T6 living</th><th>Living ref · Δ</th><th>Big bedroom · Δ</th><th>Eva bedroom · Δ</th><th>Small bedroom · Δ</th><th>Glass extension · Δ</th><th>Echo living*</th><th>Echo Eva*</th><th>Interpretation</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="15" class="missing">No recorder history in this date range.</td></tr>'}</tbody>
       </table></div>
     </details>`;
   }
@@ -419,10 +430,10 @@ class HeatingStudyHistoryCard extends HTMLElement {
   }
 
   _downloadCsv() {
-    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","big_bedroom_c","big_bedroom_minus_t6_c","eva_bedroom_c","eva_bedroom_minus_t6_c","small_bedroom_c","small_bedroom_minus_t6_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","estimated_heating_gas_cumulative_m3","gas_normal_home_cumulative_m3","gas_normal_away_cumulative_m3","gas_normal_night_cumulative_m3","gas_boost_cumulative_m3","gas_window_cumulative_m3","gas_boost_window_cumulative_m3","gas_manual_cumulative_m3","gas_unknown_cumulative_m3"];
+    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","glass_extension_corner_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_t6_c","eva_bedroom_c","eva_bedroom_minus_t6_c","small_bedroom_c","small_bedroom_minus_t6_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","estimated_heating_gas_cumulative_m3","gas_normal_home_cumulative_m3","gas_normal_away_cumulative_m3","gas_normal_night_cumulative_m3","gas_boost_cumulative_m3","gas_window_cumulative_m3","gas_boost_window_cumulative_m3","gas_manual_cumulative_m3","gas_unknown_cumulative_m3"];
     const lines = [headers.join(",")];
     for (const r of this._historyRows) {
-      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? r.experimentName : "",r.target,r.outdoor.value,r.t6,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasHeating.value,r.gasHome.value,r.gasAway.value,r.gasNight.value,r.gasBoost.value,r.gasWindow.value,r.gasBoostWindow.value,r.gasManual.value,r.gasUnknown.value];
+      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? r.experimentName : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.glassExtension.value,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasHeating.value,r.gasHome.value,r.gasAway.value,r.gasNight.value,r.gasBoost.value,r.gasWindow.value,r.gasBoostWindow.value,r.gasManual.value,r.gasUnknown.value];
       lines.push(values.map((value) => this._csvEscape(value)).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -680,6 +691,9 @@ class HeatingStudyComparisonCard extends HTMLElement {
       "sensor.heating_study_outdoor_temperature",
       "sensor.heating_study_target_temperature",
       "sensor.tstat_838e9c_current_temperature",
+      "sensor.meter_4a50_temperature",
+      "sensor.meter_7376_temperature",
+      "sensor.meter_3826_temperature",
       "sensor.miaomiaoce_t2_da88_temperature",
       "sensor.miaomiaoce_t2_8089_temperature",
       "sensor.meter_53c4",
@@ -824,10 +838,17 @@ class HeatingStudyComparisonCard extends HTMLElement {
       metrics.push(this._metric("Average outdoor temperature",outdoorA,outdoorB,"°C"));
       metrics.push(this._metric("Average T6 target temperature",targetA,targetB,"°C"));
       metrics.push(this._metric("Average T6 living temperature",t6A,t6B,"°C"));
+      const livingRefA=get(data,coreIds[3],startA,"mean"), livingRefB=get(data,coreIds[3],startB,"mean");
+      const rearOutdoorA=get(data,coreIds[4],startA,"mean"), rearOutdoorB=get(data,coreIds[4],startB,"mean");
+      const glassA=get(data,coreIds[5],startA,"mean"), glassB=get(data,coreIds[5],startB,"mean");
+      metrics.push(this._metric("Average trusted living-room reference",livingRefA,livingRefB,"°C"));
+      metrics.push(this._metric("Average rear outdoor temperature",rearOutdoorA,rearOutdoorB,"°C"));
+      metrics.push(this._metric("Average glass-extension corner",glassA,glassB,"°C"));
+      metrics.push(this._metric("Living-room reference − T6",livingRefA !== null && t6A !== null ? livingRefA-t6A : null,livingRefB !== null && t6B !== null ? livingRefB-t6B : null,"°C"));
       for (const [label,id] of [
-        ["Big bedroom − T6",coreIds[3]],
-        ["Eva bedroom − T6",coreIds[4]],
-        ["Small bedroom − T6",coreIds[5]],
+        ["Big bedroom − T6",coreIds[6]],
+        ["Eva bedroom − T6",coreIds[7]],
+        ["Small bedroom − T6",coreIds[8]],
       ]) {
         const meanA=get(data,id,startA,"mean"), meanB=get(data,id,startB,"mean");
         metrics.push(this._metric(label,meanA !== null && t6A !== null ? meanA-t6A : null,meanB !== null && t6B !== null ? meanB-t6B : null,"°C"));

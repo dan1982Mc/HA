@@ -27,7 +27,9 @@ views:
         hours_to_show: 168
         entities:
           - entity: sensor.tstat_838e9c_current_temperature
-            name: Living room / T6
+            name: Living room / T6 thermostat
+          - entity: sensor.meter_4a50_temperature
+            name: Living room / trusted SwitchBot reference
           - entity: sensor.miaomiaoce_t2_da88_temperature
             name: Big bedroom
           - entity: sensor.miaomiaoce_t2_8089_temperature
@@ -38,8 +40,12 @@ views:
             name: Echo living room (secondary)
           - entity: sensor.dan_s_echo_dot_temperature
             name: Echo Eva bedroom (secondary)
+          - entity: sensor.meter_7376_temperature
+            name: Outdoor temperature · rear side
+          - entity: sensor.meter_3826_temperature
+            name: Glass extension · rear corner
           - entity: sensor.heating_study_outdoor_temperature
-            name: Outdoor temperature
+            name: Configured outdoor reference
       - type: history-graph
         title: Thermostat — target and heating operation
         hours_to_show: 168
@@ -78,7 +84,7 @@ views:
           - entity: input_boolean.heating_study_experiment_active
             name: Record this experiment
           - entity: input_text.heating_study_outdoor_sensor_entity
-            name: Outdoor thermometer entity ID
+            name: Outdoor thermometer entity ID (defaults to rear-side sensor)
       - type: entities
         title: Thermostat targets and schedule
         show_header_toggle: false

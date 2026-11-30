@@ -1863,11 +1863,13 @@ template:
         state_class: measurement
         unit_of_measurement: "°C"
         availability: >-
-          {% set source = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {% set configured = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {% set source = configured if configured.startswith('sensor.') else 'sensor.meter_7376_temperature' %}
           {{ source.startswith('sensor.') and states(source) not in ['unknown', 'unavailable', 'none']
              and is_number(states(source)) }}
         state: >-
-          {% set source = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {% set configured = states('input_text.heating_study_outdoor_sensor_entity') %}
+          {% set source = configured if configured.startswith('sensor.') else 'sensor.meter_7376_temperature' %}
           {{ states(source) | float }}
       - name: Heating Study Gas Normal Home
         unique_id: heating_study_gas_normal_home

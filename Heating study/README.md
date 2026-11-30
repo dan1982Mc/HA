@@ -40,3 +40,12 @@ When an actual outdoor thermometer is installed, enter its Home Assistant temper
 ## History and database
 
 The detailed table remains limited to the latest seven days of Recorder history. The comparison view uses Home Assistant long-term statistics from eligible sensors, so there is no need to increase global Recorder retention. Long-term comparisons become useful as new statistics accumulate; they cannot reconstruct mode attribution for periods before this upgrade.
+
+
+## Additional thermometers (added 2026-11-30)
+
+- `sensor.meter_4a50_temperature`: faster-refreshing living-room reference thermometer beside the T6. The T6 reading remains visible; the SwitchBot is the preferred measured room-temperature reference.
+- `sensor.meter_7376_temperature`: actual outdoor thermometer on the rear side. It is shown directly in the weekly table and is the default source for outdoor long-term statistics and heating-degree-day comparisons.
+- `sensor.meter_3826_temperature`: rear corner of the fully glazed extension, tracked separately to observe that space.
+
+The weekly table and CSV include these sensors. Period comparison includes their mean temperatures and the living-room reference minus T6 difference. The configured outdoor source can still be changed in Experiment settings.
