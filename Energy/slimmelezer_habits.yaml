@@ -900,7 +900,7 @@ template:
           {% if motion_ns.active == 0 %}
             {% set reasons = reasons + ['No motion currently detected; empty confirmation also requires Dan to report away'] %}
           {% endif %}
-          {% if motion_ns.online < (motion_ids | count) %}
+          {% if motion_ns.online < (motion_states | count) %}
             {% set reasons = reasons + ['Motion sensor coverage incomplete; empty status is blocked'] %}
           {% endif %}
           {% set dan_state = states('binary_sensor.dan_presence_combined') %}
