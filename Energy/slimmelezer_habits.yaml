@@ -928,6 +928,18 @@ template:
           dan_phone_diagnostic: "{{ states('binary_sensor.dan_presence_combined') }}"
           entry_contact_open: "{{ is_state('binary_sensor.energy_entry_contact_open', 'on') }}"
   - binary_sensor:
+      - name: Energy Shower Start Conditions Met
+        unique_id: energy_shower_start_conditions_met
+        icon: mdi:shower
+        availability: >
+          {{ is_number(states('sensor.thermometer_living_humidity'))
+             and states('light.bathroom_lights_all') in ['on', 'off']
+             and states('binary_sensor.bathroom_door_contact') in ['on', 'off'] }}
+        state: >
+          {{ states('sensor.thermometer_living_humidity') | float(0) > 85
+             and is_state('light.bathroom_lights_all', 'on')
+             and is_state('binary_sensor.bathroom_door_contact', 'off') }}
+
       # Motion is the sole deciding source for inferred home occupancy.
       # All six monitored motion sensors must be online. Any sensor outage makes
       # the result unavailable so the thermostat safely uses the home target.
