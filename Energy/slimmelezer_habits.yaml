@@ -898,7 +898,7 @@ template:
             {% endif %}
           {% endfor %}
           {% if motion_ns.active == 0 %}
-            {% set reasons = reasons + ['No motion currently detected; the 10-minute empty confirmation is running'] %}
+            {% set reasons = reasons + ['No motion currently detected; empty confirmation also requires Dan to report away'] %}
           {% endif %}
           {% if motion_ns.online < (motion_ids | count) %}
             {% set reasons = reasons + ['Motion sensor coverage incomplete; empty status is blocked'] %}
