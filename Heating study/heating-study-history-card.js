@@ -664,7 +664,6 @@ class HeatingStudyComparisonCard extends HTMLElement {
     return [
       "sensor.slimmelezer_mini_gas_consumed",
       "sensor.heating_study_target_temperature",
-      "sensor.heating_study_outdoor_temperature",
       "sensor.tstat_838e9c_current_temperature",
       "sensor.meter_4a50_temperature",
       "sensor.meter_7376_temperature",
@@ -733,8 +732,8 @@ class HeatingStudyComparisonCard extends HTMLElement {
     const rangeStart = startA < startB ? startA : startB;
     const rangeEnd = endA > endB ? endA : endB;
     const queryEnd = new Date(rangeEnd.getTime() - 1);
-    const outdoorId = "sensor.heating_study_outdoor_temperature";
-    const rearId = "sensor.meter_7376_temperature";
+    // The rear-side outdoor thermometer is the direct source for comparison and HDD.
+    const outdoorId = "sensor.meter_7376_temperature";
     const dataIds = this._statisticIds();
     const requestStats = async (statisticIds, period, types) => {
       try {
@@ -772,7 +771,6 @@ class HeatingStudyComparisonCard extends HTMLElement {
       const targetId = "sensor.heating_study_target_temperature";
       const t6Id = "sensor.tstat_838e9c_current_temperature";
       const livingId = "sensor.meter_4a50_temperature";
-      const rearId = "sensor.meter_7376_temperature";
       const glassId = "sensor.meter_3826_temperature";
       const bigId = "sensor.miaomiaoce_t2_da88_temperature";
       const evaId = "sensor.miaomiaoce_t2_8089_temperature";
@@ -800,10 +798,8 @@ class HeatingStudyComparisonCard extends HTMLElement {
       const targetA = get(targetId,startA,"mean"), targetB = get(targetId,startB,"mean");
       const t6A = get(t6Id,startA,"mean"), t6B = get(t6Id,startB,"mean");
       const livingA = get(livingId,startA,"mean"), livingB = get(livingId,startB,"mean");
-      const rearA = get(rearId,startA,"mean"), rearB = get(rearId,startB,"mean");
       const glassA = get(glassId,startA,"mean"), glassB = get(glassId,startB,"mean");
-      metrics.push(this._metric("Average configured outdoor temperature",outdoorA,outdoorB,"°C"));
-      metrics.push(this._metric("Average rear outdoor temperature",rearA,rearB,"°C"));
+      metrics.push(this._metric("Average outdoor temperature · rear-side sensor",outdoorA,outdoorB,"°C"));
       metrics.push(this._metric("Average T6 target",targetA,targetB,"°C"));
       metrics.push(this._metric("Average T6 temperature",t6A,t6B,"°C"));
       metrics.push(this._metric("Average trusted living-room temperature",livingA,livingB,"°C"));
