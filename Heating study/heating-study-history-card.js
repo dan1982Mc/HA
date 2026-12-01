@@ -695,7 +695,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
           <thead><tr><th>Metric</th><th id="period-a-heading">Period A</th><th id="period-b-heading">Period B</th><th>Difference (B − A)</th></tr></thead>
           <tbody id="results"><tr><td colspan="4" class="muted">Loading statistics…</td></tr></tbody>
         </table></div>
-        <p class="note">Gas is the measured household meter total; no gas is assigned to heating modes. Gas updates approximately hourly, so compare complete weeks/months rather than interpreting 15-minute rows as gas usage. Gas/HDD uses daily means from the configured outdoor thermometer (base ${this._config.heatingDegreeDayBase.toFixed(1)}°C). An optional background-gas baseline can be set in Experiment settings; leave it at 0 until you have observed low-heating days. HDD ratios are withheld unless every day has outdoor data.</p>
+        <p class="note">Gas is the measured household meter total; no gas is assigned to heating modes. Gas updates approximately hourly, so compare complete weeks/months rather than interpreting 15-minute rows as gas usage. Gas/HDD uses daily means from the rear-side outdoor thermometer (sensor.meter_7376_temperature; base ${this._config.heatingDegreeDayBase.toFixed(1)}°C). An optional background-gas baseline can be set in Experiment settings; leave it at 0 until you have observed low-heating days. HDD ratios are withheld unless every day has outdoor data.</p>
       </div></ha-card>`;
     const grain = this.shadowRoot.getElementById("grain");
     const a = this.shadowRoot.getElementById("period-a");
