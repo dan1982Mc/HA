@@ -18,7 +18,7 @@ views:
       - type: markdown
         title: Existing Recorder history
         content: >-
-          These native graphs show the stored history of the original sensors. They include
+          These native graphs show the stored history of the room and outdoor sensors. They include
           readings from before the study card was installed, subject to Recorder retention and
           exclusions. The table on the Weekly table tab aligns the same history to quarter-hour
           timestamps and separates each calendar date.
@@ -74,7 +74,7 @@ views:
           Baseline, Test A or Test B). Turn experiment recording on before the test
           starts. Changes to targets, schedules, boost settings and the thermostat
           target are timestamped in the configuration log and can be exported from
-          the Weekly table. Set the outdoor thermometer entity when it is installed.
+          the Weekly table. The rear-side thermometer sensor.meter_7376_temperature is the primary outdoor source; the configured entity is a fallback if it is unavailable.
           The optional background-gas value is only an observed reference from
           low/no-heating periods; leave it at 0 unless you have enough reliable data.
       - type: entities
@@ -86,7 +86,7 @@ views:
           - entity: input_boolean.heating_study_experiment_active
             name: Record this experiment
           - entity: input_text.heating_study_outdoor_sensor_entity
-            name: Outdoor thermometer entity ID (defaults to rear-side sensor)
+            name: Fallback outdoor thermometer entity ID (rear-side sensor is primary)
           - entity: input_number.heating_study_background_gas_m3_per_day
             name: Optional observed background gas (m³/day; 0 disables)
       - type: entities
