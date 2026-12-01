@@ -38,15 +38,6 @@ class HeatingStudyHistoryCard extends HTMLElement {
         experimentName: "input_text.heating_study_experiment_name",
         experimentActive: "input_boolean.heating_study_experiment_active",
         gasMeter: "sensor.slimmelezer_mini_gas_consumed",
-        gasHeating: "sensor.slimmelezer_gas_heating_time_weighted",
-        gasHome: "sensor.heating_study_gas_normal_home",
-        gasAway: "sensor.heating_study_gas_normal_away",
-        gasNight: "sensor.heating_study_gas_normal_night",
-        gasBoost: "sensor.heating_study_gas_boost",
-        gasWindow: "sensor.heating_study_gas_window",
-        gasBoostWindow: "sensor.heating_study_gas_boost_window",
-        gasManual: "sensor.heating_study_gas_manual",
-        gasUnknown: "sensor.heating_study_gas_unknown",
         ...(config.entities || {}),
       },
     };
@@ -229,7 +220,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const cold = gaps.some((gap) => gap <= -1);
     if (row.action === "heating" && cold) return '<span class="behaviour attention">🔥 Heat on · bedroom lag</span>';
     if (row.action === "idle" && cold) return '<span class="behaviour warning">⚠ Thermostat idle · bedroom cooler</span>';
-    if (gaps.length === 3 && gaps.every((gap) => gap > -1 && gap < 1)) return '<span class="behaviour good">✓ All bedrooms near T6</span>';
+    if (gaps.length === 3 && gaps.every((gap) => gap > -1 && gap < 1)) return '<span class="behaviour good">✓ All bedrooms near living reference</span>';
     if (cold) return '<span class="behaviour warning">Bedroom temperature gap</span>';
     return '<span class="behaviour good">No large cold gap</span>';
   }
@@ -248,7 +239,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const eva = this._read(map, ids.eva, timestamp);
       const small = this._read(map, ids.small, timestamp);
       const outdoorConfigured = this._read(map, ids.outdoor, timestamp);
-      const outdoor = outdoorActual.value !== null ? outdoorActual : outdoorConfigured;
+      const outdoor = outdoorConfigured.value !== null ? outdoorConfigured : outdoorActual;
       const echoLiving = this._read(map, ids.echoLiving, timestamp);
       const echoEva = this._read(map, ids.echoEva, timestamp);
       const climateState = this._stateAt(map[ids.climate] || [], timestamp);
@@ -256,37 +247,30 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const experimentNameState = this._stateAt(map[ids.experimentName] || [], timestamp);
       const experimentActiveState = this._stateAt(map[ids.experimentActive] || [], timestamp);
       const gasMeter = this._read(map, ids.gasMeter, timestamp);
-      const gasHeating = this._read(map, ids.gasHeating, timestamp);
-      const gasHome = this._read(map, ids.gasHome, timestamp);
-      const gasAway = this._read(map, ids.gasAway, timestamp);
-      const gasNight = this._read(map, ids.gasNight, timestamp);
-      const gasBoost = this._read(map, ids.gasBoost, timestamp);
-      const gasWindow = this._read(map, ids.gasWindow, timestamp);
-      const gasBoostWindow = this._read(map, ids.gasBoostWindow, timestamp);
-      const gasManual = this._read(map, ids.gasManual, timestamp);
-      const gasUnknown = this._read(map, ids.gasUnknown, timestamp);
       const attrs = this._attributes(climateState);
       const target = this._attributeNumber(climateState, "temperature");
       const action = String(attrs.hvac_action || this._rawState(climateState) || "unknown").toLowerCase();
       const controlMode = String(this._rawState(modeState) || "unknown").trim();
       const experimentName = String(this._rawState(experimentNameState) || "").trim();
       const experimentActive = String(this._rawState(experimentActiveState) || "off").trim();
-      const bigGap = big.value !== null && t6.value !== null ? Number((big.value - t6.value).toFixed(2)) : null;
-      const evaGap = eva.value !== null && t6.value !== null ? Number((eva.value - t6.value).toFixed(2)) : null;
-      const smallGap = small.value !== null && t6.value !== null ? Number((small.value - t6.value).toFixed(2)) : null;
+      const referenceTemp = t6Reference.value !== null ? t6Reference.value : t6.value;
+      const referenceSource = t6Reference.value !== null ? "SwitchBot" : (t6.value !== null ? "T6 fallback" : "missing");
+      const bigGap = big.value !== null && referenceTemp !== null ? Number((big.value - referenceTemp).toFixed(2)) : null;
+      const evaGap = eva.value !== null && referenceTemp !== null ? Number((eva.value - referenceTemp).toFixed(2)) : null;
+      const smallGap = small.value !== null && referenceTemp !== null ? Number((small.value - referenceTemp).toFixed(2)) : null;
+      const glassGap = glassExtension.value !== null && referenceTemp !== null ? Number((glassExtension.value - referenceTemp).toFixed(2)) : null;
       rows.push({
         timestamp, date: this._localDateKey(at), time: this._timeLabel(at),
         t6: t6.value, t6Age: t6.age, t6Reference, glassExtension, outdoorActual, big, eva, small, outdoor, echoLiving, echoEva,
-        gasMeter, gasHeating, gasHome, gasAway, gasNight, gasBoost, gasWindow, gasBoostWindow, gasManual, gasUnknown,
-        target, action, controlMode, experimentName, experimentActive,
-        bigGap, evaGap, smallGap,
+        gasMeter, referenceTemp, referenceSource, target, action, controlMode, experimentName, experimentActive,
+        bigGap, evaGap, smallGap, glassGap,
       });
     }
     return rows;
   }
 
   _dailyStats(rows) {
-    const complete = rows.filter((r) => r.t6 !== null && r.big.value !== null && r.eva.value !== null && r.small.value !== null).length;
+    const complete = rows.filter((r) => r.referenceTemp !== null && r.big.value !== null && r.eva.value !== null && r.small.value !== null).length;
     const heating = rows.filter((r) => r.action === "heating").length;
     const lag = rows.filter((r) => [r.bigGap, r.evaGap, r.smallGap].some((gap) => gap !== null && gap <= -1)).length;
     return { complete, heating, lag };
@@ -301,36 +285,36 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const nextDayKey = this._localDateKey(dayEnd);
     const closingRow = this._historyRows.find((row) => row.date === nextDayKey && row.time === "00:00");
     const last = closingRow || rows[rows.length - 1] || {};
-    const gasDelta = (key) => first[key]?.value !== null && first[key]?.value !== undefined
-      && last[key]?.value !== null && last[key]?.value !== undefined
-      && last[key].value >= first[key].value
-      ? last[key].value - first[key].value : null;
-    const gasLabel = (label, key) => {
-      const value = gasDelta(key);
-      return value === null ? null : `${label} ${value.toFixed(3)} m³`;
-    };
-    const gasSummary = [
-      gasLabel("Gas", "gasMeter"),
-      gasLabel("Heat est.", "gasHeating"),
-      gasLabel("Home", "gasHome"),
-      gasLabel("Away", "gasAway"),
-      gasLabel("Night", "gasNight"),
-      gasLabel("Boost", "gasBoost"),
-      gasLabel("Window", "gasWindow"),
-      gasLabel("Boost+window", "gasBoostWindow"),
-      gasLabel("Manual", "gasManual"),
-      gasLabel("Unknown", "gasUnknown"),
-    ].filter(Boolean).join(" · ");
-    const summary = `${this._dateLabel(date)} · ${stats.complete}/${rows.length} complete room comparisons · ${stats.heating} heat-call slots · ${stats.lag} cold-gap slots${gasSummary ? " · " + gasSummary : ""}`;
+    const measuredGas = first.gasMeter?.value !== null && first.gasMeter?.value !== undefined
+      && last.gasMeter?.value !== null && last.gasMeter?.value !== undefined
+      && last.gasMeter.value >= first.gasMeter.value
+      ? last.gasMeter.value - first.gasMeter.value : null;
+    const gasLabel = measuredGas === null ? "Gas meter delta —"
+      : `${isToday ? "Gas so far" : "Measured gas ≈"} ${measuredGas.toFixed(3)} m³`;
+    const boundaryAge = first.gasMeter?.age !== null && last.gasMeter?.age !== null
+      ? ` · meter snapshots ${first.gasMeter.age}/${last.gasMeter.age} min old at boundaries` : "";
+    const heatingHours = stats.heating * this._config.interval / 60;
+    const modeMinutes = {};
+    for (const row of rows) {
+      if (row.action !== "heating") continue;
+      const mode = row.controlMode || "unknown";
+      modeMinutes[mode] = (modeMinutes[mode] || 0) + this._config.interval;
+    }
+    const modeSummary = Object.entries(modeMinutes)
+      .sort((a,b) => b[1] - a[1])
+      .map(([mode,minutes]) => `${mode.replace(/_/g," ")} ${(minutes/60).toFixed(1)}h`)
+      .join(", ");
+    const heatingSummary = `T6 heating ≈ ${heatingHours.toFixed(1)}h${modeSummary ? ` (${modeSummary})` : ""}`;
+    const summary = `${this._dateLabel(date)} · ${stats.complete}/${rows.length} complete room comparisons · ${gasLabel}${boundaryAge} · ${heatingSummary} · ${stats.lag} cold-gap slots`;
     const body = rows.map((row) => {
-      const bigCell = this._temperatureCell(row.big, row.t6, true);
-      const evaCell = this._temperatureCell(row.eva, row.t6, true);
-      const smallCell = this._temperatureCell(row.small, row.t6, true);
+      const bigCell = this._temperatureCell(row.big, row.referenceTemp, true);
+      const evaCell = this._temperatureCell(row.eva, row.referenceTemp, true);
+      const smallCell = this._temperatureCell(row.small, row.referenceTemp, true);
       const outdoorCell = this._temperatureCell(row.outdoor);
       const echoLivingCell = this._temperatureCell(row.echoLiving);
       const echoEvaCell = this._temperatureCell(row.echoEva);
       const t6ReferenceCell = this._temperatureCell(row.t6Reference, row.t6, true);
-      const glassExtensionCell = this._temperatureCell(row.glassExtension, row.t6, true);
+      const glassExtensionCell = this._temperatureCell(row.glassExtension, row.referenceTemp, true);
       const mode = this._escape(row.controlMode.replace(/_/g, " "));
       const experiment = row.experimentActive === "on" ? this._escape(row.experimentName || "Unnamed test") : "—";
       return `<tr>
@@ -355,7 +339,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
     return `<details class="day"${open}>
       <summary><span class="day-title">${this._escape(summary)}</span></summary>
       <div class="table-wrap"><table>
-        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside · rear sensor</th><th>T6 living</th><th>Living ref · Δ</th><th>Big bedroom · Δ</th><th>Eva bedroom · Δ</th><th>Small bedroom · Δ</th><th>Glass extension · Δ</th><th>Echo living*</th><th>Echo Eva*</th><th>Interpretation</th></tr></thead>
+        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside · configured</th><th>T6 living</th><th>Living ref · Δ vs T6</th><th>Big bedroom · Δ vs living ref</th><th>Eva bedroom · Δ vs living ref</th><th>Small bedroom · Δ vs living ref</th><th>Glass extension · Δ vs living ref</th><th>Echo living*</th><th>Echo Eva*</th><th>Interpretation</th></tr></thead>
         <tbody>${body || '<tr><td colspan="15" class="missing">No recorder history in this date range.</td></tr>'}</tbody>
       </table></div>
     </details>`;
@@ -417,7 +401,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
         </div>
         <div class="notice"><strong>How the 15-minute rows are made:</strong> for each time slot the card reads the most recent Recorder value at or before that time. It does not invent or interpolate temperatures. The timestamp age is available by hovering over a value. A repeated value means the sensor had not recorded a different state before the next slot.</div>
         <div class="days">${dayMarkup || '<div class="empty">No history was returned for these entities. Check that Recorder includes them and that the History panel shows their past values.</div>'}</div>
-        <footer>* Echo readings are secondary references only. The small-bedroom SwitchBot is sensor.meter_53c4. Daily gas is the measured meter delta; heating and mode splits are time-weighted estimates between meter updates. Outdoor temperature is unavailable until an actual outdoor thermometer is selected in Heating Study settings. Detailed history is limited by Recorder retention and exclusions.</footer>
+        <footer>* The faster-refreshing SwitchBot sensor.meter_4a50_temperature is the preferred living-room reference; bedroom and glass-extension differences use it, falling back to T6 only where its history is unavailable. Echo readings are secondary references only. The gas meter updates approximately hourly: this table does not allocate gas to 15-minute slots or heating modes. Daily gas is a meter-reading difference near local day boundaries; boundary reading ages are shown in each day summary. The table keeps seven days of detailed Recorder history.</footer>
       </div>`;
     this.shadowRoot.getElementById("refresh").addEventListener("click", () => this._refresh(true));
     this.shadowRoot.getElementById("csv").addEventListener("click", () => this._downloadCsv());
@@ -430,10 +414,10 @@ class HeatingStudyHistoryCard extends HTMLElement {
   }
 
   _downloadCsv() {
-    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","glass_extension_corner_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_t6_c","eva_bedroom_c","eva_bedroom_minus_t6_c","small_bedroom_c","small_bedroom_minus_t6_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","estimated_heating_gas_cumulative_m3","gas_normal_home_cumulative_m3","gas_normal_away_cumulative_m3","gas_normal_night_cumulative_m3","gas_boost_cumulative_m3","gas_window_cumulative_m3","gas_boost_window_cumulative_m3","gas_manual_cumulative_m3","gas_unknown_cumulative_m3"];
+    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","living_reference_source","glass_extension_corner_c","glass_extension_minus_living_reference_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_living_reference_c","eva_bedroom_c","eva_bedroom_minus_living_reference_c","small_bedroom_c","small_bedroom_minus_living_reference_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","gas_meter_reading_age_min"];
     const lines = [headers.join(",")];
     for (const r of this._historyRows) {
-      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? r.experimentName : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.glassExtension.value,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasHeating.value,r.gasHome.value,r.gasAway.value,r.gasNight.value,r.gasBoost.value,r.gasWindow.value,r.gasBoostWindow.value,r.gasManual.value,r.gasUnknown.value];
+      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? r.experimentName : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.referenceSource,r.glassExtension.value,r.glassGap,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasMeter.age];
       lines.push(values.map((value) => this._csvEscape(value)).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -449,7 +433,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
 
   _downloadExperimentCsv() {
     const events = this._experimentEvents || [];
-    const headers = ["timestamp","experiment","active","changed_entity","outdoor_sensor","home_target_c","away_target_c","overnight_target_c","overnight_start","overnight_end","boost_start","boost_end","boost_enabled","boost_trigger_diff_c","boost_stop_diff_c","boost_duration_min","window_protection_enabled","schedule_enabled"];
+    const headers = ["timestamp","experiment","active","changed_entity","outdoor_sensor","background_gas_m3_per_day","home_target_c","away_target_c","overnight_target_c","overnight_start","overnight_end","boost_start","boost_end","boost_enabled","boost_trigger_diff_c","boost_stop_diff_c","boost_duration_min","window_protection_enabled","schedule_enabled"];
     const lines = [headers.join(",")];
     for (const event of events) lines.push(headers.map((key) => this._csvEscape(event[key] ?? "")).join(","));
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -679,17 +663,8 @@ class HeatingStudyComparisonCard extends HTMLElement {
   _statisticIds() {
     return [
       "sensor.slimmelezer_mini_gas_consumed",
-      "sensor.slimmelezer_gas_heating_time_weighted",
-      "sensor.heating_study_gas_normal_home",
-      "sensor.heating_study_gas_normal_away",
-      "sensor.heating_study_gas_normal_night",
-      "sensor.heating_study_gas_boost",
-      "sensor.heating_study_gas_window",
-      "sensor.heating_study_gas_boost_window",
-      "sensor.heating_study_gas_manual",
-      "sensor.heating_study_gas_unknown",
-      "sensor.heating_study_outdoor_temperature",
       "sensor.heating_study_target_temperature",
+      "sensor.heating_study_outdoor_temperature",
       "sensor.tstat_838e9c_current_temperature",
       "sensor.meter_4a50_temperature",
       "sensor.meter_7376_temperature",
@@ -721,7 +696,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
           <thead><tr><th>Metric</th><th id="period-a-heading">Period A</th><th id="period-b-heading">Period B</th><th>Difference (B − A)</th></tr></thead>
           <tbody id="results"><tr><td colspan="4" class="muted">Loading statistics…</td></tr></tbody>
         </table></div>
-        <p class="note">Gas split by heating mode is an estimate based on time spent heating in each mode between meter updates. Outdoor-temperature comparisons use daily means and HDD base ${this._config.heatingDegreeDayBase.toFixed(1)}°C. Missing values mean the sensor has no long-term statistics for that period.</p>
+        <p class="note">Gas is the measured household meter total; no gas is assigned to heating modes. Gas updates approximately hourly, so compare complete weeks/months rather than interpreting 15-minute rows as gas usage. Gas/HDD uses daily means from the configured outdoor thermometer (base ${this._config.heatingDegreeDayBase.toFixed(1)}°C). An optional background-gas baseline can be set in Experiment settings; leave it at 0 until you have observed low-heating days. HDD ratios are withheld unless every day has outdoor data.</p>
       </div></ha-card>`;
     const grain = this.shadowRoot.getElementById("grain");
     const a = this.shadowRoot.getElementById("period-a");
@@ -758,28 +733,10 @@ class HeatingStudyComparisonCard extends HTMLElement {
     const rangeStart = startA < startB ? startA : startB;
     const rangeEnd = endA > endB ? endA : endB;
     const queryEnd = new Date(rangeEnd.getTime() - 1);
-    const coreIds = [
-      "sensor.slimmelezer_mini_gas_consumed",
-      "sensor.slimmelezer_gas_heating_time_weighted",
-      "sensor.tstat_838e9c_current_temperature",
-      "sensor.miaomiaoce_t2_da88_temperature",
-      "sensor.miaomiaoce_t2_8089_temperature",
-      "sensor.meter_53c4",
-    ];
-    const modeIds = [
-      "sensor.heating_study_gas_normal_home",
-      "sensor.heating_study_gas_normal_away",
-      "sensor.heating_study_gas_normal_night",
-      "sensor.heating_study_gas_boost",
-      "sensor.heating_study_gas_window",
-      "sensor.heating_study_gas_boost_window",
-      "sensor.heating_study_gas_manual",
-      "sensor.heating_study_gas_unknown",
-    ];
-    const targetId = "sensor.heating_study_target_temperature";
     const outdoorId = "sensor.heating_study_outdoor_temperature";
+    const rearId = "sensor.meter_7376_temperature";
+    const dataIds = this._statisticIds();
     const requestStats = async (statisticIds, period, types) => {
-      if (!statisticIds.length) return {};
       try {
         return await this._hass.callWS({
           type: "recorder/statistics_during_period",
@@ -793,66 +750,74 @@ class HeatingStudyComparisonCard extends HTMLElement {
         return {};
       }
     };
+    const periodDays = (start,end) => {
+      let days = 0;
+      for (let cursor = new Date(start); cursor < end; cursor.setDate(cursor.getDate()+1)) days += 1;
+      return days;
+    };
     try {
-      const data = await this._hass.callWS({
-        type: "recorder/statistics_during_period",
-        start_time: rangeStart.toISOString(),
-        end_time: queryEnd.toISOString(),
-        statistic_ids: coreIds,
-        period: grain,
-        types: ["change", "mean"],
-      });
-      const modeData = await requestStats(modeIds, grain, ["change"]);
-      const targetData = await requestStats([targetId], grain, ["mean"]);
-      const outdoorData = await requestStats([outdoorId], grain, ["mean"]);
-      const dailyOutdoor = await requestStats([outdoorId], "day", ["mean"]);
-      const get = (source,id,start,field) => this._value(source,id,start,field);
-      const totalGasA = get(data,coreIds[0],startA,"change");
-      const totalGasB = get(data,coreIds[0],startB,"change");
-      const heatingA = get(data,coreIds[1],startA,"change");
-      const heatingB = get(data,coreIds[1],startB,"change");
-      const outdoorA = get(outdoorData,outdoorId,startA,"mean");
-      const outdoorB = get(outdoorData,outdoorId,startB,"mean");
-      const targetA = get(targetData,targetId,startA,"mean");
-      const targetB = get(targetData,targetId,startB,"mean");
-      const t6A = get(data,coreIds[2],startA,"mean");
-      const t6B = get(data,coreIds[2],startB,"mean");
+      const [data,dailyOutdoor] = await Promise.all([
+        this._hass.callWS({
+          type: "recorder/statistics_during_period",
+          start_time: rangeStart.toISOString(),
+          end_time: queryEnd.toISOString(),
+          statistic_ids: dataIds,
+          period: grain,
+          types: ["change","mean"],
+        }),
+        requestStats([outdoorId],"day",["mean"]),
+      ]);
+      const get = (id,start,field) => this._value(data,id,start,field);
+      const gasId = "sensor.slimmelezer_mini_gas_consumed";
+      const targetId = "sensor.heating_study_target_temperature";
+      const t6Id = "sensor.tstat_838e9c_current_temperature";
+      const livingId = "sensor.meter_4a50_temperature";
+      const rearId = "sensor.meter_7376_temperature";
+      const glassId = "sensor.meter_3826_temperature";
+      const bigId = "sensor.miaomiaoce_t2_da88_temperature";
+      const evaId = "sensor.miaomiaoce_t2_8089_temperature";
+      const smallId = "sensor.meter_53c4";
+      const gasA = get(gasId,startA,"change");
+      const gasB = get(gasId,startB,"change");
+      const daysA = periodDays(startA,endA);
+      const daysB = periodDays(startB,endB);
+      const dailyGasA = gasA !== null && daysA > 0 ? gasA/daysA : null;
+      const dailyGasB = gasB !== null && daysB > 0 ? gasB/daysB : null;
+      const backgroundPerDay = Number(this._hass.states?.["input_number.heating_study_background_gas_m3_per_day"]?.state);
+      const background = Number.isFinite(backgroundPerDay) && backgroundPerDay > 0 ? backgroundPerDay : 0;
+      const backgroundGasA = gasA !== null ? Math.max(0,gasA - background*daysA) : null;
+      const backgroundGasB = gasB !== null ? Math.max(0,gasB - background*daysB) : null;
       const metrics = [
-        this._metric("Total gas",totalGasA,totalGasB,"m³"),
-        this._metric("Estimated heating gas",heatingA,heatingB,"m³"),
-        this._metric("Estimated other gas",totalGasA !== null && heatingA !== null ? totalGasA-heatingA : null,totalGasB !== null && heatingB !== null ? totalGasB-heatingB : null,"m³"),
+        this._metric("Measured total gas",gasA,gasB,"m³"),
+        this._metric("Average measured gas per day",dailyGasA,dailyGasB,"m³/day"),
       ];
-      const modeRows = [
-        ["Normal · home",modeIds[0]],
-        ["Normal · away",modeIds[1]],
-        ["Normal · overnight",modeIds[2]],
-        ["Bedroom boost",modeIds[3]],
-        ["Window protection",modeIds[4]],
-        ["Boost + window",modeIds[5]],
-        ["Manual / disabled",modeIds[6]],
-        ["Unknown mode",modeIds[7]],
-      ];
-      for (const [label,id] of modeRows) {
-        metrics.push(this._metric(`${label} · heating gas`,get(modeData,id,startA,"change"),get(modeData,id,startB,"change"),"m³"));
+      if (background > 0) {
+        metrics.push(this._metric("Optional background baseline applied",background,background,"m³/day"));
+        metrics.push(this._metric("Gas above background baseline",backgroundGasA,backgroundGasB,"m³"));
+        metrics.push(this._metric("Average gas above background",backgroundGasA !== null ? backgroundGasA/daysA : null,backgroundGasB !== null ? backgroundGasB/daysB : null,"m³/day"));
       }
-      metrics.push(this._metric("Average outdoor temperature",outdoorA,outdoorB,"°C"));
-      metrics.push(this._metric("Average T6 target temperature",targetA,targetB,"°C"));
-      metrics.push(this._metric("Average T6 living temperature",t6A,t6B,"°C"));
-      const livingRefA=get(data,coreIds[3],startA,"mean"), livingRefB=get(data,coreIds[3],startB,"mean");
-      const rearOutdoorA=get(data,coreIds[4],startA,"mean"), rearOutdoorB=get(data,coreIds[4],startB,"mean");
-      const glassA=get(data,coreIds[5],startA,"mean"), glassB=get(data,coreIds[5],startB,"mean");
-      metrics.push(this._metric("Average trusted living-room reference",livingRefA,livingRefB,"°C"));
-      metrics.push(this._metric("Average rear outdoor temperature",rearOutdoorA,rearOutdoorB,"°C"));
+      const outdoorA = get(outdoorId,startA,"mean"), outdoorB = get(outdoorId,startB,"mean");
+      const targetA = get(targetId,startA,"mean"), targetB = get(targetId,startB,"mean");
+      const t6A = get(t6Id,startA,"mean"), t6B = get(t6Id,startB,"mean");
+      const livingA = get(livingId,startA,"mean"), livingB = get(livingId,startB,"mean");
+      const rearA = get(rearId,startA,"mean"), rearB = get(rearId,startB,"mean");
+      const glassA = get(glassId,startA,"mean"), glassB = get(glassId,startB,"mean");
+      metrics.push(this._metric("Average configured outdoor temperature",outdoorA,outdoorB,"°C"));
+      metrics.push(this._metric("Average rear outdoor temperature",rearA,rearB,"°C"));
+      metrics.push(this._metric("Average T6 target",targetA,targetB,"°C"));
+      metrics.push(this._metric("Average T6 temperature",t6A,t6B,"°C"));
+      metrics.push(this._metric("Average trusted living-room temperature",livingA,livingB,"°C"));
       metrics.push(this._metric("Average glass-extension corner",glassA,glassB,"°C"));
-      metrics.push(this._metric("Living-room reference − T6",livingRefA !== null && t6A !== null ? livingRefA-t6A : null,livingRefB !== null && t6B !== null ? livingRefB-t6B : null,"°C"));
+      metrics.push(this._metric("Living-room reference − T6",livingA !== null && t6A !== null ? livingA-t6A : null,livingB !== null && t6B !== null ? livingB-t6B : null,"°C"));
       for (const [label,id] of [
-        ["Big bedroom − T6",coreIds[6]],
-        ["Eva bedroom − T6",coreIds[7]],
-        ["Small bedroom − T6",coreIds[8]],
+        ["Big bedroom − living reference",bigId],
+        ["Eva bedroom − living reference",evaId],
+        ["Small bedroom − living reference",smallId],
       ]) {
-        const meanA=get(data,id,startA,"mean"), meanB=get(data,id,startB,"mean");
-        metrics.push(this._metric(label,meanA !== null && t6A !== null ? meanA-t6A : null,meanB !== null && t6B !== null ? meanB-t6B : null,"°C"));
+        const a=get(id,startA,"mean"), b=get(id,startB,"mean");
+        metrics.push(this._metric(label,a !== null && livingA !== null ? a-livingA : null,b !== null && livingB !== null ? b-livingB : null,"°C"));
       }
+      metrics.push(this._metric("Glass extension − living reference",glassA !== null && livingA !== null ? glassA-livingA : null,glassB !== null && livingB !== null ? glassB-livingB : null,"°C"));
       const experimentEvents = this._hass.states?.["sensor.heating_study_experiment_configuration_log"]?.attributes?.events || [];
       const experimentFor = (start,end) => {
         if (!Array.isArray(experimentEvents) || !experimentEvents.length) return "No retained configuration log";
@@ -889,8 +854,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       const aggregateHdd = (start,end) => {
         let hdd = 0;
         let coveredDays = 0;
-        let expectedDays = 0;
-        for (let cursor = new Date(start); cursor < end; cursor.setDate(cursor.getDate()+1)) expectedDays += 1;
+        const expectedDays = periodDays(start,end);
         for (const row of dailyOutdoor[outdoorId] || []) {
           const stamp = typeof row.start === "number" ? row.start : Date.parse(row.start);
           const rowDate = new Date(stamp);
@@ -905,14 +869,16 @@ class HeatingStudyComparisonCard extends HTMLElement {
       const aggA = aggregateHdd(startA,endA), aggB = aggregateHdd(startB,endB);
       metrics.push(this._metric("Outdoor temperature days available",aggA.coveredDays,aggB.coveredDays,"days"));
       metrics.push(this._metric("Heating degree days",aggA.hdd,aggB.hdd,"HDD"));
-      metrics.push(this._metric("Total gas per HDD",aggA.hdd > 0 && totalGasA !== null ? totalGasA/aggA.hdd : null,aggB.hdd > 0 && totalGasB !== null ? totalGasB/aggB.hdd : null,"m³/HDD"));
-      metrics.push(this._metric("Heating gas per HDD",aggA.hdd > 0 && heatingA !== null ? heatingA/aggA.hdd : null,aggB.hdd > 0 && heatingB !== null ? heatingB/aggB.hdd : null,"m³/HDD"));
+      metrics.push(this._metric("Measured total gas per HDD",aggA.hdd > 0 && gasA !== null ? gasA/aggA.hdd : null,aggB.hdd > 0 && gasB !== null ? gasB/aggB.hdd : null,"m³/HDD"));
+      if (background > 0) {
+        metrics.push(this._metric("Gas above background per HDD",aggA.hdd > 0 && backgroundGasA !== null ? backgroundGasA/aggA.hdd : null,aggB.hdd > 0 && backgroundGasB !== null ? backgroundGasB/aggB.hdd : null,"m³/HDD"));
+      }
       this._lastMetrics = metrics;
       const labelA=this._label(startA,grain), labelB=this._label(startB,grain);
       this.shadowRoot.getElementById("period-a-heading").textContent=labelA;
       this.shadowRoot.getElementById("period-b-heading").textContent=labelB;
       this.shadowRoot.getElementById("results").innerHTML=metrics.map(m=>`<tr><td>${this._escape(m.label)}</td><td>${this._escape(m.a)}</td><td>${this._escape(m.b)}</td><td>${this._escape(m.diff)}</td></tr>`).join("");
-      this.shadowRoot.getElementById("status").textContent=`Compared ${labelA} with ${labelB}. Optional mode and outdoor statistics are shown as missing until available; HDD ratios require complete outdoor coverage.`;
+      this.shadowRoot.getElementById("status").textContent=`Compared ${labelA} with ${labelB}. Gas figures are measured meter totals; weather-normalized values require a complete outdoor-temperature record for every day.`;
     } catch (error) {
       this.shadowRoot.getElementById("status").textContent=`Statistics query failed: ${error?.message || error}`;
       this.shadowRoot.getElementById("results").innerHTML='<tr><td colspan="4" class="muted">Could not load comparison data.</td></tr>';
@@ -971,5 +937,5 @@ if (!customElements.get("heating-study-comparison-card")) {
 window.customCards.push({
   type: "heating-study-comparison-card",
   name: "Heating Study Period Comparison",
-  description: "Compare any two calendar weeks or months from long-term Recorder statistics.",
+  description: "Compare measured total gas, outdoor degree days, room temperatures and thermostat experiments across any two calendar weeks or months.",
 });

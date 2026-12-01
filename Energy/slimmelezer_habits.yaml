@@ -8,11 +8,11 @@
 # - existing appliance entities
 # - existing presence, motion and entry-contact entities
 #
-# Legacy gas attribution sensors retain the old snapshot-at-meter-update
-# method for comparison. The time-weighted sensors allocate each gas-meter
-# delta using the proportion of the interval spent in heating, idle/off,
-# or unknown thermostat states. This remains an estimate, not a direct
-# measurement of boiler gas flow.
+# Legacy time-weighted gas helper sensors remain for their existing Energy
+# dashboard/history, but are estimates rather than direct boiler-flow readings.
+# The Heating Study deliberately uses measured household gas-meter totals only.
+# Mode gas attribution counters/calculations are removed; thermostat modes and
+# heating runtime remain available as explanatory operating context.
 # ============================================================
 
 # ------------------------------------------------------------
@@ -151,12 +151,6 @@ input_text:
     name: Heating Study outdoor thermometer entity
     max: 100
     mode: text
-  energy_gas_mode_interval_seconds:
-    name: Heating gas mode interval seconds
-    max: 255
-    mode: text
-    initial: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
-
 input_datetime:
   energy_manual_activity_started_at:
     name: Manual activity started at
@@ -197,6 +191,13 @@ input_datetime:
     has_time: true
 
 input_number:
+  heating_study_background_gas_m3_per_day:
+    name: Optional background gas baseline
+    min: 0
+    max: 20
+    step: 0.05
+    mode: box
+    unit_of_measurement: "m³/day"
   thermostat_target_home:
     name: Thermostat target when Dan is home
     min: 14
@@ -553,62 +554,6 @@ input_number:
     mode: box
   energy_gas_time_weighted_shower_total_m3:
     name: Time-weighted shower gas total
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_normal_home_total_m3:
-    name: Estimated heating gas · Normal home schedule
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_normal_away_total_m3:
-    name: Estimated heating gas · Normal away schedule
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_normal_night_total_m3:
-    name: Estimated heating gas · Normal overnight schedule
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_boost_total_m3:
-    name: Estimated heating gas · Bedroom boost
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_window_total_m3:
-    name: Estimated heating gas · Window protection
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_boost_window_total_m3:
-    name: Estimated heating gas · Bedroom boost + window protection
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_manual_total_m3:
-    name: Estimated heating gas · Manual / automation disabled
-    min: 0
-    max: 1000000
-    step: 0.000001
-    mode: box
-    unit_of_measurement: m³
-  energy_gas_mode_unknown_total_m3:
-    name: Estimated heating gas · Unknown control mode
     min: 0
     max: 1000000
     step: 0.000001
@@ -1871,62 +1816,6 @@ template:
           {% set configured = states('input_text.heating_study_outdoor_sensor_entity') %}
           {% set source = configured if configured.startswith('sensor.') else 'sensor.meter_7376_temperature' %}
           {{ states(source) | float }}
-      - name: Heating Study Gas Normal Home
-        unique_id: heating_study_gas_normal_home
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_normal_home_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Normal Away
-        unique_id: heating_study_gas_normal_away
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_normal_away_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Normal Night
-        unique_id: heating_study_gas_normal_night
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_normal_night_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Boost
-        unique_id: heating_study_gas_boost
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_boost_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Window
-        unique_id: heating_study_gas_window
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_window_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Boost Window
-        unique_id: heating_study_gas_boost_window
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_boost_window_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Manual
-        unique_id: heating_study_gas_manual
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_manual_total_m3') | float(0) | round(6) }}"
-      - name: Heating Study Gas Unknown
-        unique_id: heating_study_gas_unknown
-        device_class: gas
-        state_class: total_increasing
-        unit_of_measurement: m³
-        icon: mdi:radiator
-        state: "{{ states('input_number.energy_gas_mode_unknown_total_m3') | float(0) | round(6) }}"
   - triggers:
       - trigger: state
         entity_id:
@@ -1946,6 +1835,7 @@ template:
           - input_boolean.thermostat_heating_schedule_enabled
           - input_boolean.thermostat_evening_bonus_enabled
           - input_boolean.thermostat_window_protection_enabled
+          - input_number.heating_study_background_gas_m3_per_day
       - trigger: state
         entity_id: climate.tstat_838e9c_lyric_t6_thermostat
         attribute: temperature
@@ -1963,6 +1853,7 @@ template:
               'experiment': states('input_text.heating_study_experiment_name'),
               'active': is_state('input_boolean.heating_study_experiment_active', 'on'),
               'outdoor_sensor': states('input_text.heating_study_outdoor_sensor_entity'),
+              'background_gas_m3_per_day': states('input_number.heating_study_background_gas_m3_per_day'),
               'home_target_c': states('input_number.thermostat_target_home'),
               'away_target_c': states('input_number.thermostat_target_away'),
               'overnight_target_c': states('input_number.thermostat_target_weekday_night'),
@@ -3260,7 +3151,6 @@ automation:
                'normal_night' if overnight else
                'normal_away' if is_state('binary_sensor.energy_house_empty', 'on') and not eva_vacanta else
                'normal_home' }}
-          previous_mode_seconds: "{{ states('input_text.energy_gas_mode_interval_seconds') | from_json(default={}) }}"
           current_hvac_state: >-
             {{ 'heating' if state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') == 'heating'
                else 'idle' if state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') in ['idle', 'off']
@@ -3284,27 +3174,6 @@ automation:
                + (elapsed_seconds | float(0) if previous_shower_active == 'on' else 0) }}
           total_interval_seconds: >-
             {{ heating_seconds | float(0) + idle_seconds | float(0) + unknown_seconds | float(0) }}
-          mode_seconds: >-
-            {% set home = (previous_mode_seconds.get('normal_home', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_home' else 0) %}
-            {% set away = (previous_mode_seconds.get('normal_away', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_away' else 0) %}
-            {% set night = (previous_mode_seconds.get('normal_night', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'normal_night' else 0) %}
-            {% set boost = (previous_mode_seconds.get('boost', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'boost' else 0) %}
-            {% set window = (previous_mode_seconds.get('window', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'window' else 0) %}
-            {% set boost_window = (previous_mode_seconds.get('boost_window', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'boost_window' else 0) %}
-            {% set manual = (previous_mode_seconds.get('manual', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'manual' else 0) %}
-            {% set unknown = (previous_mode_seconds.get('unknown', 0) | float(0)) + (elapsed_seconds | float(0) if previous_hvac_state == 'heating' and previous_control_mode == 'unknown' else 0) %}
-            {% set residual = [((heating_seconds | float(0)) - home - away - night - boost - window - boost_window - manual - unknown), 0] | max %}
-            {{ {
-              'normal_home': home,
-              'normal_away': away,
-              'normal_night': night,
-              'boost': boost,
-              'window': window,
-              'boost_window': boost_window,
-              'manual': manual,
-              'unknown': unknown + residual
-            } }}
-          mode_seconds_total: "{{ mode_seconds.values() | sum }}"
           heating_gas_delta: >-
             {{ ((gas_delta | float(0)) * (heating_seconds | float(0))
                 / (total_interval_seconds | float(1))) if total_interval_seconds | float(0) > 0 else 0 }}
@@ -3340,21 +3209,8 @@ automation:
                     - input_number.energy_gas_time_weighted_other_total_m3
                     - input_number.energy_gas_time_weighted_unknown_total_m3
                     - input_number.energy_gas_time_weighted_shower_total_m3
-                    - input_number.energy_gas_mode_normal_home_total_m3
-                    - input_number.energy_gas_mode_normal_away_total_m3
-                    - input_number.energy_gas_mode_normal_night_total_m3
-                    - input_number.energy_gas_mode_boost_total_m3
-                    - input_number.energy_gas_mode_window_total_m3
-                    - input_number.energy_gas_mode_boost_window_total_m3
-                    - input_number.energy_gas_mode_manual_total_m3
-                    - input_number.energy_gas_mode_unknown_total_m3
                 data:
                   value: 0
-              - service: input_text.set_value
-                target:
-                  entity_id: input_text.energy_gas_mode_interval_seconds
-                data:
-                  value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
               - service: input_boolean.turn_on
                 target:
                   entity_id: input_boolean.energy_gas_attribution_initialized
@@ -3398,18 +3254,6 @@ automation:
                     data:
                       value: "{{ (states('input_number.energy_gas_time_weighted_shower_total_m3') | float(0) + shower_gas_delta | float(0)) | round(6) }}"
 
-                  - repeat:
-                      for_each: ["normal_home","normal_away","normal_night","boost","window","boost_window","manual","unknown"]
-                      sequence:
-                        - service: input_number.set_value
-                          target:
-                            entity_id: "{{ 'input_number.energy_gas_mode_' ~ repeat.item ~ '_total_m3' }}"
-                          data:
-                            value: >-
-                              {{ (states('input_number.energy_gas_mode_' ~ repeat.item ~ '_total_m3') | float(0)
-                                 + ((heating_gas_delta | float(0)) * (mode_seconds[repeat.item] | float(0))
-                                    / (mode_seconds_total | float(1)) if mode_seconds_total | float(0) > 0 else 0)) | round(6) }}
-
                   - service: input_number.set_value
                     target:
                       entity_id:
@@ -3419,11 +3263,6 @@ automation:
                         - input_number.energy_gas_interval_shower_seconds
                     data:
                       value: 0
-                  - service: input_text.set_value
-                    target:
-                      entity_id: input_text.energy_gas_mode_interval_seconds
-                    data:
-                      value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
                   - service: input_number.set_value
                     target:
                       entity_id: input_number.energy_gas_last_meter_m3
@@ -3451,11 +3290,6 @@ automation:
                   entity_id: input_number.energy_gas_interval_shower_seconds
                 data:
                   value: "{{ shower_seconds | round(0) }}"
-              - service: input_text.set_value
-                target:
-                  entity_id: input_text.energy_gas_mode_interval_seconds
-                data:
-                  value: "{{ mode_seconds | to_json }}"
               - if:
                   - condition: template
                     value_template: "{{ trigger.id == 'gas_meter' and gas_now | float(0) < gas_previous | float(0) }}"
@@ -3465,11 +3299,6 @@ automation:
                       entity_id: input_number.energy_gas_last_meter_m3
                     data:
                       value: "{{ gas_now }}"
-                  - service: input_text.set_value
-                    target:
-                      entity_id: input_text.energy_gas_mode_interval_seconds
-                    data:
-                      value: '{"normal_home":0,"normal_away":0,"normal_night":0,"boost":0,"window":0,"boost_window":0,"manual":0,"unknown":0}'
       - service: input_datetime.set_datetime
         target:
           entity_id: input_datetime.energy_gas_interval_last_sample

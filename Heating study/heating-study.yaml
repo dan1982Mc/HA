@@ -75,6 +75,8 @@ views:
           starts. Changes to targets, schedules, boost settings and the thermostat
           target are timestamped in the configuration log and can be exported from
           the Weekly table. Set the outdoor thermometer entity when it is installed.
+          The optional background-gas value is only an observed reference from
+          low/no-heating periods; leave it at 0 unless you have enough reliable data.
       - type: entities
         title: Experiment and outdoor thermometer
         show_header_toggle: false
@@ -85,6 +87,8 @@ views:
             name: Record this experiment
           - entity: input_text.heating_study_outdoor_sensor_entity
             name: Outdoor thermometer entity ID (defaults to rear-side sensor)
+          - entity: input_number.heating_study_background_gas_m3_per_day
+            name: Optional observed background gas (m³/day; 0 disables)
       - type: entities
         title: Thermostat targets and schedule
         show_header_toggle: false
@@ -107,20 +111,21 @@ views:
           - entity: input_number.thermostat_bedroom_boost_duration
           - entity: input_boolean.thermostat_window_protection_enabled
 
-  - title: Gas attribution
-    path: gas-attribution
+  - title: Measured gas
+    path: gas
     icon: mdi:meter-gas
     type: masonry
     cards:
       - type: markdown
-        title: Estimated gas split
+        title: Household gas meter
         content: >-
-          Total gas is measured at the household meter. Heating-mode gas is an
-          estimate: each meter increment is allocated by the time the T6 spent
-          heating in each mode between readings. The mode figures are not direct
-          boiler-flow measurements and start accumulating after this upgrade.
+          This view uses the cumulative SlimmeLezer gas meter only. The gas
+          reading normally refreshes about once per hour, so daily figures are
+          meter differences rather than 15-minute readings. Heating runtime and
+          the active thermostat mode are kept as context in the Weekly table;
+          no gas is assigned to those modes.
       - type: statistics-graph
-        title: Daily gas and heating-mode usage · 30 days
+        title: Measured total gas · daily change · 30 days
         chart_type: bar
         period: day
         days_to_show: 30
@@ -128,38 +133,12 @@ views:
           - change
         entities:
           - entity: sensor.slimmelezer_mini_gas_consumed
-            name: Total gas
-          - entity: sensor.slimmelezer_gas_heating_time_weighted
-            name: Estimated heating gas
-          - entity: sensor.heating_study_gas_boost
-            name: Boost gas estimate
-          - entity: sensor.heating_study_gas_window
-            name: Window-protection gas estimate
+            name: Measured total gas meter
       - type: entities
-        title: Estimated cumulative heating gas by mode
+        title: Optional background-gas baseline
         show_header_toggle: false
         entities:
+          - entity: input_number.heating_study_background_gas_m3_per_day
+            name: Observed background gas (leave 0 until validated)
           - entity: sensor.slimmelezer_mini_gas_consumed
-            name: Measured total gas
-          - entity: sensor.slimmelezer_gas_heating_time_weighted
-            name: All heating demand
-          - entity: sensor.slimmelezer_gas_outside_heating_time_weighted
-            name: Estimated gas outside heating demand
-          - entity: sensor.slimmelezer_gas_unclassified_time_weighted
-            name: Unclassified gas
-          - entity: sensor.heating_study_gas_normal_home
-            name: Normal home schedule
-          - entity: sensor.heating_study_gas_normal_away
-            name: Normal away schedule
-          - entity: sensor.heating_study_gas_normal_night
-            name: Normal overnight schedule
-          - entity: sensor.heating_study_gas_boost
-            name: Bedroom boost
-          - entity: sensor.heating_study_gas_window
-            name: Window protection
-          - entity: sensor.heating_study_gas_boost_window
-            name: Boost + window protection
-          - entity: sensor.heating_study_gas_manual
-            name: Manual / schedule disabled
-          - entity: sensor.heating_study_gas_unknown
-            name: Unknown mode
+            name: Cumulative household gas meter
