@@ -151,6 +151,7 @@ input_text:
     name: Heating Study outdoor thermometer entity
     max: 100
     mode: text
+    initial: sensor.meter_7376_temperature
 input_datetime:
   energy_manual_activity_started_at:
     name: Manual activity started at
@@ -1808,13 +1809,17 @@ template:
         state_class: measurement
         unit_of_measurement: "°C"
         availability: >-
+          {% set preferred = 'sensor.meter_7376_temperature' %}
           {% set configured = states('input_text.heating_study_outdoor_sensor_entity') %}
-          {% set source = configured if configured.startswith('sensor.') else 'sensor.meter_7376_temperature' %}
-          {{ source.startswith('sensor.') and states(source) not in ['unknown', 'unavailable', 'none']
+          {% set source = preferred if is_number(states(preferred))
+             else (configured if configured.startswith('sensor.') else preferred) %}
+          {{ states(source) not in ['unknown', 'unavailable', 'none']
              and is_number(states(source)) }}
         state: >-
+          {% set preferred = 'sensor.meter_7376_temperature' %}
           {% set configured = states('input_text.heating_study_outdoor_sensor_entity') %}
-          {% set source = configured if configured.startswith('sensor.') else 'sensor.meter_7376_temperature' %}
+          {% set source = preferred if is_number(states(preferred))
+             else (configured if configured.startswith('sensor.') else preferred) %}
           {{ states(source) | float }}
   - triggers:
       - trigger: state
