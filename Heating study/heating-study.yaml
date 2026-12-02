@@ -72,17 +72,23 @@ views:
         content: >-
           Give each thermostat configuration a clear experiment name (for example
           Baseline, Test A or Test B). Turn experiment recording on before the test
-          starts. Changes to targets, schedules, boost settings and the thermostat
-          target are timestamped in the configuration log and can be exported from
-          the Weekly table. The rear-side thermometer sensor.meter_7376_temperature is the primary outdoor source; the configured entity is a fallback if it is unavailable.
+          starts. Use the Edit experiment name button below to enter the test label.
+          Changes to targets, schedules, boost settings and the thermostat target
+          are timestamped in the configuration log and can be exported from the
+          Weekly table. The rear-side thermometer sensor.meter_7376_temperature is the primary outdoor source; the configured entity is a fallback if it is unavailable.
           The optional background-gas value is only an observed reference from
           low/no-heating periods; leave it at 0 unless you have enough reliable data.
+      - type: button
+        entity: input_text.heating_study_experiment_name
+        name: Edit experiment name
+        icon: mdi:form-textbox
+        show_state: false
+        tap_action:
+          action: more-info
       - type: entities
         title: Experiment and outdoor thermometer
         show_header_toggle: false
         entities:
-          - entity: input_text.heating_study_experiment_name
-            name: Experiment name
           - entity: input_boolean.heating_study_experiment_active
             name: Record this experiment
           - entity: input_text.heating_study_outdoor_sensor_entity
