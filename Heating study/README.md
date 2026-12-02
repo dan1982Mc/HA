@@ -12,11 +12,11 @@ The Heating Study is designed to compare real thermostat settings with measured 
 
 ## Installation / update
 
-1. Copy `heating-study-history-card.js` into Home Assistant's `/config/www/` directory.
-2. Keep the existing Lovelace resource `/local/heating-study-history-card.js` as a JavaScript module. Both custom cards are registered by this same file; no second resource is required.
+1. Copy `heating-study-history-card.js` into Home Assistant's `/config/www/` directory, overwriting the previous file.
+2. Keep one Lovelace resource for `/local/heating-study-history-card.js` as a JavaScript module. Both custom cards are registered by this same file; no second resource is required. After replacing the file, update the resource URL with a new cache-busting query string, for example `/local/heating-study-history-card.js?v=20261202-3`. Do not add a duplicate resource.
 3. Replace the active Heating Study dashboard YAML with `heating-study.yaml`.
-4. Update the Energy package from `Energy/slimmelezer_habits.yaml`, then restart Home Assistant so the helper, template sensor and automation changes are loaded.
-5. Hard-refresh the Home Assistant browser after replacing the JavaScript file.
+4. Update the Energy package from `Energy/slimmelezer_habits.yaml` only when its package changes, then restart Home Assistant so any helper, template sensor and automation changes are loaded.
+5. Hard-refresh the Home Assistant browser after replacing the JavaScript file. In Chrome on Windows, use Ctrl+Shift+R or Ctrl+F5.
 
 The legacy `heating_study_dashboard.yaml` remains in the folder. The recommended active dashboard is `heating-study.yaml`.
 
