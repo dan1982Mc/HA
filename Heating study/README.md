@@ -38,7 +38,6 @@ Keep each test period as stable as practical. For useful comparisons, use comple
 - `sensor.miaomiaoce_t2_da88_temperature`: big bedroom.
 - `sensor.miaomiaoce_t2_8089_temperature`: Eva bedroom.
 - `sensor.meter_53c4`: small-bedroom SwitchBot.
-- The Echo temperatures remain secondary references only and are not used as the primary room-temperature basis.
 
 In the 15-minute table, bedroom and glass-extension differences are calculated against `sensor.meter_4a50_temperature`. The T6 is used as a fallback only for slots where the SwitchBot reference has no recorded value; the CSV identifies which reference was used. The outdoor value follows the configured outdoor thermometer, with the rear sensor as its default/fallback. The actual rear sensor is also included as a separate field in the CSV.
 
