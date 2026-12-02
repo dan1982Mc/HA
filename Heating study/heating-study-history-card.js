@@ -50,6 +50,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
         experimentName: "input_text.heating_study_experiment_name",
         experimentActive: "input_boolean.heating_study_experiment_active",
         gasMeter: "sensor.slimmelezer_mini_gas_consumed",
+        heatingGas: "sensor.slimmelezer_gas_heating_time_weighted",
         ...(config.entities || {}),
       },
     };
@@ -361,11 +362,77 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const todayKey = this._localDateKey(new Date());
     this._historyRows = rows;
     const dates = [...groups.keys()].sort().reverse();
-    const dayMarkup = dates.map((key, index) => this._renderTableDay(key, groups.get(key), key === todayKey)).join("");
+    const dayMarkup = dates.map((key) => this._renderTableDay(key, groups.get(key), key === todayKey)).join("");
     const endLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(end);
     const startLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(start);
-    const allStats = this._dailyStats(rows);
-    const coverage = rows.length ? Math.round((allStats.complete / rows.length) * 100) : 0;
+
+    // The comparison day runs from 08:30 to 08:30. Before 08:30, the
+    // active period is yesterday's 08:30 through the latest completed slot.
+    const periodStart = new Date(end);
+    periodStart.setHours(8, 30, 0, 0);
+    if (end < periodStart) periodStart.setDate(periodStart.getDate() - 1);
+    const previousStart = new Date(periodStart);
+    previousStart.setDate(previousStart.getDate() - 1);
+    const previousEnd = new Date(end);
+    previousEnd.setDate(previousEnd.getDate() - 1);
+
+    const currentPeriodRows = rows.filter((row) =>
+      row.timestamp >= periodStart.getTime() && row.timestamp < end.getTime()
+    );
+    const previousPeriodRows = rows.filter((row) =>
+      row.timestamp >= previousStart.getTime() && row.timestamp < previousEnd.getTime()
+    );
+    const periodStats = (periodRows) => {
+      const knownActionRows = periodRows.filter((row) =>
+        ["heating", "idle", "off"].includes(row.action)
+      );
+      const comparableRows = periodRows.filter((row) =>
+        [row.bigGap, row.evaGap, row.smallGap].some((gap) => gap !== null)
+      );
+      const lagRows = comparableRows.filter((row) =>
+        [row.bigGap, row.evaGap, row.smallGap].some((gap) => gap !== null && gap <= -1)
+      );
+      return {
+        heatingHours: knownActionRows.length
+          ? periodRows.filter((row) => row.action === "heating").length * this._config.interval / 60
+          : null,
+        bedroomLagHours: comparableRows.length
+          ? lagRows.length * this._config.interval / 60
+          : null,
+      };
+    };
+    const currentStats = periodStats(currentPeriodRows);
+    const previousStats = periodStats(previousPeriodRows);
+    const gasDeltaForPeriod = (periodStartTime, periodEndTime) => {
+      const firstReading = this._read(map, this._config.entities.heatingGas, periodStartTime);
+      const lastReading = this._read(map, this._config.entities.heatingGas, periodEndTime);
+      if (firstReading.value === null || lastReading.value === null || lastReading.value < firstReading.value) return null;
+      return Number((lastReading.value - firstReading.value).toFixed(6));
+    };
+    const currentHeatingGas = gasDeltaForPeriod(periodStart.getTime(), end.getTime());
+    const previousHeatingGas = gasDeltaForPeriod(previousStart.getTime(), previousEnd.getTime());
+    const gasDifference = currentHeatingGas !== null && previousHeatingGas !== null
+      ? currentHeatingGas - previousHeatingGas : null;
+    const gasDifferencePercent = gasDifference !== null && previousHeatingGas > 0
+      ? gasDifference / previousHeatingGas * 100 : null;
+    const formatHours = (value) => value === null ? "—" : `${value.toFixed(1)} h`;
+    const formatGas = (value) => value === null ? "—" : `${value.toFixed(3)} m³`;
+    const formatSignedGas = (value) => value === null ? "—"
+      : `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(3)} m³`;
+    const formatSignedPercent = (value) => value === null ? "Percentage unavailable"
+      : `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}% vs yesterday`;
+    const pairedMetric = (label, currentValue, previousValue, formatter) => `
+      <div class="metric">
+        <span>${label}</span>
+        <div class="metric-values">
+          <strong class="metric-current">${formatter(currentValue)}</strong>
+          <strong class="metric-previous">${formatter(previousValue)}</strong>
+        </div>
+        <div class="metric-periods"><span>Current period</span><span>Yesterday</span></div>
+      </div>`;
+    const periodStartLabel = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(periodStart);
+    const periodEndLabel = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(end);
+    const periodDescription = `Daily window: ${periodStartLabel}–${periodEndLabel}, compared with the same clock-time period yesterday.`;
     const states = this._hass?.states || {};
     const experimentName = states["input_text.heating_study_experiment_name"]?.state || "Not set";
     const visibleExperimentName = visibleExperimentLabel(experimentName) || "Not set";
@@ -394,10 +461,16 @@ class HeatingStudyHistoryCard extends HTMLElement {
           </div>
         </header>
         <div class="summary-grid">
-          <div class="metric"><span>Quarter-hour slots</span><strong>${rows.length}</strong></div>
-          <div class="metric"><span>Full room comparisons</span><strong>${coverage}%</strong></div>
-          <div class="metric"><span>Heating call slots</span><strong>${allStats.heating}</strong></div>
-          <div class="metric"><span>Bedroom cold-gap slots</span><strong>${allStats.lag}</strong></div>
+          ${pairedMetric("Approx. T6 heating hours", currentStats.heatingHours, previousStats.heatingHours, formatHours)}
+          ${pairedMetric("Bedroom temperature lag", currentStats.bedroomLagHours, previousStats.bedroomLagHours, formatHours)}
+          ${pairedMetric("Estimated heating gas", currentHeatingGas, previousHeatingGas, formatGas)}
+          <div class="metric">
+            <span>Gas change vs yesterday</span>
+            <div class="metric-values metric-difference">
+              <strong class="metric-current">${formatSignedGas(gasDifference)}</strong>
+            </div>
+            <div class="metric-periods"><span>${formatSignedPercent(gasDifferencePercent)}</span></div>
+          </div>
         </div>
         ${experimentMarkup}
         <div class="legend">
@@ -407,7 +480,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
           <span><i class="swatch warm"></i> +1.0 to +1.99°C</span>
           <span><i class="swatch very-warm"></i> ≥ +2.0°C</span>
         </div>
-        <div class="notice"><strong>How the 15-minute rows are made:</strong> for each time slot the card reads the most recent Recorder value at or before that time. It does not invent or interpolate temperatures. The timestamp age is available by hovering over a value. A repeated value means the sensor had not recorded a different state before the next slot.</div>
+        <div class="notice"><strong>${periodDescription}</strong> The top indicators use 15-minute samples for T6 heating and bedroom temperature lag. Estimated heating gas is calculated from the SlimmeLezer time-weighted heating counter in Recorder history; because the household gas meter normally updates about hourly, gas-period boundaries are approximate. A dash means the required historical readings are not available.</div>
         <div class="days">${dayMarkup || '<div class="empty">No history was returned for these entities. Check that Recorder includes them and that the History panel shows their past values.</div>'}</div>
         <footer>* The faster-refreshing SwitchBot sensor.meter_4a50_temperature is the preferred living-room reference; bedroom and glass-extension differences use it, falling back to T6 only where its history is unavailable. The gas meter updates approximately hourly: this table does not allocate gas to 15-minute slots or heating modes. Daily gas is a meter-reading difference near local day boundaries; boundary reading ages are shown in each day summary. The table keeps seven days of detailed Recorder history.</footer>
       </div>`;
@@ -499,7 +572,13 @@ class HeatingStudyHistoryCard extends HTMLElement {
   _scheduleRefresh() {
     if (this._refreshTimer) clearTimeout(this._refreshTimer);
     if (!this.isConnected) return;
-    this._refreshTimer = setTimeout(() => this._refresh(true), 300000);
+    const now = new Date();
+    const nextCutoff = new Date(now);
+    nextCutoff.setHours(8, 30, 0, 0);
+    if (nextCutoff <= now) nextCutoff.setDate(nextCutoff.getDate() + 1);
+    const untilCutoff = Math.max(1000, nextCutoff.getTime() - now.getTime());
+    const delay = Math.min(300000, untilCutoff);
+    this._refreshTimer = setTimeout(() => this._refresh(true), delay);
   }
 
   _renderMessage(message) {
@@ -526,7 +605,15 @@ class HeatingStudyHistoryCard extends HTMLElement {
       .summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
       .metric{background:var(--secondary-background-color);border-radius:9px;padding:11px 13px;min-width:0}
       .metric span{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.4}
-      .metric strong{display:block;font-size:22px;margin-top:4px;font-variant-numeric:tabular-nums}
+      .metric-values{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+      .metric-values strong{display:block;font-size:clamp(15px,1.45vw,22px);margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0}
+      .metric-values .metric-current{font-weight:750}
+      .metric-values .metric-previous{color:var(--secondary-text-color);font-weight:650;text-align:right}
+      .metric-periods{display:flex;justify-content:space-between;gap:8px;margin-top:3px}
+      .metric-periods span{font-size:10px}
+      .metric-difference{justify-content:flex-start}
+      .metric-difference .metric-current{font-size:clamp(18px,1.7vw,24px)}
+      @media(max-width:900px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--secondary-text-color);padding:4px 0 14px}
       .legend span{display:inline-flex;align-items:center;gap:5px}
       .swatch{display:inline-block;width:10px;height:10px;border-radius:3px}
