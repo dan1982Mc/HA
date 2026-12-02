@@ -395,10 +395,10 @@ class HeatingStudyHistoryCard extends HTMLElement {
       return {
         heatingHours: knownActionRows.length
           ? periodRows.filter((row) => row.action === "heating").length * this._config.interval / 60
-          : null,
+          : (periodRows.length === 0 ? 0 : null),
         bedroomLagHours: comparableRows.length
           ? lagRows.length * this._config.interval / 60
-          : null,
+          : (periodRows.length === 0 ? 0 : null),
       };
     };
     const currentStats = periodStats(currentPeriodRows);
