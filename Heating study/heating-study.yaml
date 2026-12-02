@@ -83,13 +83,8 @@ views:
             title: Experiment and outdoor thermometer
             show_header_toggle: false
             entities:
-              - type: button
-                entity: input_text.heating_study_experiment_name
-                name: Edit experiment name
-                icon: mdi:form-textbox
-                action_name: Edit
-                tap_action:
-                  action: more-info
+              - entity: input_text.heating_study_experiment_name
+                name: Experiment name
               - entity: input_boolean.heating_study_experiment_active
                 name: Record this experiment
               - entity: input_text.heating_study_outdoor_sensor_entity
