@@ -44,8 +44,6 @@ class HeatingStudyHistoryCard extends HTMLElement {
         big: "sensor.miaomiaoce_t2_da88_temperature",
         eva: "sensor.miaomiaoce_t2_8089_temperature",
         small: "sensor.meter_53c4",
-        echoLiving: "sensor.2e_echo_dot_dan_temperature",
-        echoEva: "sensor.dan_s_echo_dot_temperature",
         outdoor: "sensor.heating_study_outdoor_temperature",
         climate: "climate.tstat_838e9c_lyric_t6_thermostat",
         controlMode: "input_select.energy_gas_previous_control_mode",
@@ -254,8 +252,6 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const small = this._read(map, ids.small, timestamp);
       const outdoorConfigured = this._read(map, ids.outdoor, timestamp);
       const outdoor = outdoorConfigured.value !== null ? outdoorConfigured : outdoorActual;
-      const echoLiving = this._read(map, ids.echoLiving, timestamp);
-      const echoEva = this._read(map, ids.echoEva, timestamp);
       const climateState = this._stateAt(map[ids.climate] || [], timestamp);
       const modeState = this._stateAt(map[ids.controlMode] || [], timestamp);
       const experimentNameState = this._stateAt(map[ids.experimentName] || [], timestamp);
@@ -275,7 +271,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const glassGap = glassExtension.value !== null && referenceTemp !== null ? Number((glassExtension.value - referenceTemp).toFixed(2)) : null;
       rows.push({
         timestamp, date: this._localDateKey(at), time: this._timeLabel(at),
-        t6: t6.value, t6Age: t6.age, t6Reference, glassExtension, outdoorActual, big, eva, small, outdoor, echoLiving, echoEva,
+        t6: t6.value, t6Age: t6.age, t6Reference, glassExtension, outdoorActual, big, eva, small, outdoor,
         gasMeter, referenceTemp, referenceSource, target, action, controlMode, experimentName, experimentActive,
         bigGap, evaGap, smallGap, glassGap,
       });
@@ -325,8 +321,6 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const evaCell = this._temperatureCell(row.eva, row.referenceTemp, true);
       const smallCell = this._temperatureCell(row.small, row.referenceTemp, true);
       const outdoorCell = this._temperatureCell(row.outdoor);
-      const echoLivingCell = this._temperatureCell(row.echoLiving);
-      const echoEvaCell = this._temperatureCell(row.echoEva);
       const t6ReferenceCell = this._temperatureCell(row.t6Reference, row.t6, true);
       const glassExtensionCell = this._temperatureCell(row.glassExtension, row.referenceTemp, true);
       const mode = this._escape(row.controlMode.replace(/_/g, " "));
@@ -345,8 +339,6 @@ class HeatingStudyHistoryCard extends HTMLElement {
         <td>${evaCell}</td>
         <td>${smallCell}</td>
         <td>${glassExtensionCell}</td>
-        <td>${echoLivingCell}</td>
-        <td>${echoEvaCell}</td>
         <td>${this._behaviour(row)}</td>
       </tr>`;
     }).join("");
@@ -354,8 +346,8 @@ class HeatingStudyHistoryCard extends HTMLElement {
     return `<details class="day"${open}>
       <summary><span class="day-title">${this._escape(summary)}</span></summary>
       <div class="table-wrap"><table>
-        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside · configured</th><th>T6 living</th><th>Living ref · Δ vs T6</th><th>Big bedroom · Δ vs living ref</th><th>Eva bedroom · Δ vs living ref</th><th>Small bedroom · Δ vs living ref</th><th>Glass extension · Δ vs living ref</th><th>Echo living*</th><th>Echo Eva*</th><th>Interpretation</th></tr></thead>
-        <tbody>${body || '<tr><td colspan="15" class="missing">No recorder history in this date range.</td></tr>'}</tbody>
+        <thead><tr><th>Time</th><th>T6 call</th><th>Heating mode</th><th>Experiment</th><th>Target</th><th>Outside · configured</th><th>T6 living</th><th>Living ref · Δ vs T6</th><th>Big bedroom · Δ vs living ref</th><th>Eva bedroom · Δ vs living ref</th><th>Small bedroom · Δ vs living ref</th><th>Glass extension · Δ vs living ref</th><th>Interpretation</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="13" class="missing">No recorder history in this date range.</td></tr>'}</tbody>
       </table></div>
     </details>`;
   }
@@ -417,7 +409,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
         </div>
         <div class="notice"><strong>How the 15-minute rows are made:</strong> for each time slot the card reads the most recent Recorder value at or before that time. It does not invent or interpolate temperatures. The timestamp age is available by hovering over a value. A repeated value means the sensor had not recorded a different state before the next slot.</div>
         <div class="days">${dayMarkup || '<div class="empty">No history was returned for these entities. Check that Recorder includes them and that the History panel shows their past values.</div>'}</div>
-        <footer>* The faster-refreshing SwitchBot sensor.meter_4a50_temperature is the preferred living-room reference; bedroom and glass-extension differences use it, falling back to T6 only where its history is unavailable. Echo readings are secondary references only. The gas meter updates approximately hourly: this table does not allocate gas to 15-minute slots or heating modes. Daily gas is a meter-reading difference near local day boundaries; boundary reading ages are shown in each day summary. The table keeps seven days of detailed Recorder history.</footer>
+        <footer>* The faster-refreshing SwitchBot sensor.meter_4a50_temperature is the preferred living-room reference; bedroom and glass-extension differences use it, falling back to T6 only where its history is unavailable. The gas meter updates approximately hourly: this table does not allocate gas to 15-minute slots or heating modes. Daily gas is a meter-reading difference near local day boundaries; boundary reading ages are shown in each day summary. The table keeps seven days of detailed Recorder history.</footer>
       </div>`;
     this.shadowRoot.getElementById("refresh").addEventListener("click", () => this._refresh(true));
     this.shadowRoot.getElementById("csv").addEventListener("click", () => this._downloadCsv());
@@ -430,10 +422,10 @@ class HeatingStudyHistoryCard extends HTMLElement {
   }
 
   _downloadCsv() {
-    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","living_reference_source","glass_extension_corner_c","glass_extension_minus_living_reference_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_living_reference_c","eva_bedroom_c","eva_bedroom_minus_living_reference_c","small_bedroom_c","small_bedroom_minus_living_reference_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","gas_meter_reading_age_min"];
+    const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","living_reference_source","glass_extension_corner_c","glass_extension_minus_living_reference_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_living_reference_c","eva_bedroom_c","eva_bedroom_minus_living_reference_c","small_bedroom_c","small_bedroom_minus_living_reference_c","gas_meter_cumulative_m3","gas_meter_reading_age_min"];
     const lines = [headers.join(",")];
     for (const r of this._historyRows) {
-      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? visibleExperimentLabel(r.experimentName) : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.referenceSource,r.glassExtension.value,r.glassGap,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasMeter.age];
+      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? visibleExperimentLabel(r.experimentName) : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.referenceSource,r.glassExtension.value,r.glassGap,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.gasMeter.value,r.gasMeter.age];
       lines.push(values.map((value) => this._csvEscape(value)).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
