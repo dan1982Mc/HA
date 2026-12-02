@@ -444,7 +444,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const headers = ["timestamp","experiment","active","changed_entity","outdoor_sensor","background_gas_m3_per_day","home_target_c","away_target_c","overnight_target_c","overnight_start","overnight_end","boost_start","boost_end","boost_enabled","boost_trigger_diff_c","boost_stop_diff_c","boost_duration_min","window_protection_enabled","schedule_enabled"];
     const lines = [headers.join(",")];
     for (const event of events) {
-      lines.push(headers.map((key) => this._csvEscape(key === "experiment" ? visibleExperimentLabel(event[key]) : (event[key] ?? "")).join(","));
+      lines.push(headers.map((key) => this._csvEscape(key === "experiment" ? visibleExperimentLabel(event[key]) : (event[key] ?? ""))).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -842,7 +842,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
           if (stamp >= end.getTime()) break;
           foundContext = true;
           if (activeName) activeNames.add(activeName);
-          activeName = event.active ? String(event.experiment || "") : "";
+          activeName = event.active ? visibleExperimentLabel(event.experiment || "") : "";
           if (activeName) activeNames.add(activeName);
         }
         if (activeName) activeNames.add(activeName);
