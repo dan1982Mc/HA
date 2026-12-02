@@ -36,10 +36,6 @@ views:
             name: Eva bedroom
           - entity: sensor.meter_53c4
             name: Small bedroom
-          - entity: sensor.2e_echo_dot_dan_temperature
-            name: Echo living room (secondary)
-          - entity: sensor.dan_s_echo_dot_temperature
-            name: Echo Eva bedroom (secondary)
           - entity: sensor.meter_7376_temperature
             name: Outdoor temperature · rear side
           - entity: sensor.meter_3826_temperature
