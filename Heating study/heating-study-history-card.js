@@ -4,6 +4,12 @@
  * seven-calendar-day, 15-minute-aligned table grouped by local date.
  * Values are the latest recorded state at or before each quarter-hour slot.
  */
+function visibleExperimentLabel(value) {
+  const label = String(value ?? "").trim();
+  const normalized = label.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return normalized === "ecoliving" || normalized === "ecoeva" ? "" : label;
+}
+
 class HeatingStudyHistoryCard extends HTMLElement {
   constructor() {
     super();
@@ -316,7 +322,8 @@ class HeatingStudyHistoryCard extends HTMLElement {
       const t6ReferenceCell = this._temperatureCell(row.t6Reference, row.t6, true);
       const glassExtensionCell = this._temperatureCell(row.glassExtension, row.referenceTemp, true);
       const mode = this._escape(row.controlMode.replace(/_/g, " "));
-      const experiment = row.experimentActive === "on" ? this._escape(row.experimentName || "Unnamed test") : "—";
+      const experimentLabel = visibleExperimentLabel(row.experimentName);
+      const experiment = row.experimentActive === "on" && experimentLabel ? this._escape(experimentLabel) : "—";
       return `<tr>
         <td class="time">${this._escape(row.time)}</td>
         <td>${this._heatLabel(row.action)}</td>
@@ -361,12 +368,13 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const coverage = rows.length ? Math.round((allStats.complete / rows.length) * 100) : 0;
     const states = this._hass?.states || {};
     const experimentName = states["input_text.heating_study_experiment_name"]?.state || "Not set";
+    const visibleExperimentName = visibleExperimentLabel(experimentName) || "Not set";
     const experimentActive = states["input_boolean.heating_study_experiment_active"]?.state === "on";
     const configurationLog = states["sensor.heating_study_experiment_configuration_log"];
     const experimentEvents = Array.isArray(configurationLog?.attributes?.events) ? configurationLog.attributes.events : [];
-    const eventRows = experimentEvents.slice(-5).reverse().map((event) => `<tr><td>${this._escape(event.timestamp || "")}</td><td>${this._escape(event.changed_entity || "")}</td><td>${this._escape(event.experiment || "")}</td><td>${event.active ? "Active" : "Inactive"}</td></tr>`).join("");
+    const eventRows = experimentEvents.slice(-5).reverse().map((event) => `<tr><td>${this._escape(event.timestamp || "")}</td><td>${this._escape(event.changed_entity || "")}</td><td>${this._escape(visibleExperimentLabel(event.experiment || ""))}</td><td>${event.active ? "Active" : "Inactive"}</td></tr>`).join("");
     const experimentMarkup = `<section class="experiment-panel">
-      <div class="experiment-heading"><div><strong>Experiment tracking</strong><div class="subline">${experimentActive ? "Recording: " : "Not recording: "}${this._escape(experimentName)}</div></div><button id="config-csv" type="button">↓ Download settings log</button></div>
+      <div class="experiment-heading"><div><strong>Experiment tracking</strong><div class="subline">${experimentActive ? "Recording: " : "Not recording: "}${this._escape(visibleExperimentName)}</div></div><button id="config-csv" type="button">↓ Download settings log</button></div>
       <div class="subline">${experimentEvents.length} configuration changes retained · settings are timestamped automatically when thermostat targets, schedules or automation options change.</div>
       <div class="table-wrap"><table><thead><tr><th>Timestamp</th><th>Changed setting</th><th>Test</th><th>Recording</th></tr></thead><tbody>${eventRows || '<tr><td colspan="4" class="missing">No configuration changes recorded yet. Enter a test name and enable experiment recording to begin.</td></tr>'}</tbody></table></div>
     </section>`;
@@ -417,7 +425,7 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const headers = ["date","time","t6_call","heating_mode","experiment","target_c","outside_c","t6_living_c","living_room_reference_c","living_reference_source","glass_extension_corner_c","glass_extension_minus_living_reference_c","rear_outdoor_c","big_bedroom_c","big_bedroom_minus_living_reference_c","eva_bedroom_c","eva_bedroom_minus_living_reference_c","small_bedroom_c","small_bedroom_minus_living_reference_c","echo_living_reference_c","echo_eva_reference_c","gas_meter_cumulative_m3","gas_meter_reading_age_min"];
     const lines = [headers.join(",")];
     for (const r of this._historyRows) {
-      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? r.experimentName : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.referenceSource,r.glassExtension.value,r.glassGap,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasMeter.age];
+      const values = [r.date,r.time,r.action,r.controlMode,r.experimentActive === "on" ? visibleExperimentLabel(r.experimentName) : "",r.target,r.outdoor.value,r.t6,r.t6Reference.value,r.referenceSource,r.glassExtension.value,r.glassGap,r.outdoorActual.value,r.big.value,r.bigGap,r.eva.value,r.evaGap,r.small.value,r.smallGap,r.echoLiving.value,r.echoEva.value,r.gasMeter.value,r.gasMeter.age];
       lines.push(values.map((value) => this._csvEscape(value)).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -435,7 +443,9 @@ class HeatingStudyHistoryCard extends HTMLElement {
     const events = this._experimentEvents || [];
     const headers = ["timestamp","experiment","active","changed_entity","outdoor_sensor","background_gas_m3_per_day","home_target_c","away_target_c","overnight_target_c","overnight_start","overnight_end","boost_start","boost_end","boost_enabled","boost_trigger_diff_c","boost_stop_diff_c","boost_duration_min","window_protection_enabled","schedule_enabled"];
     const lines = [headers.join(",")];
-    for (const event of events) lines.push(headers.map((key) => this._csvEscape(event[key] ?? "")).join(","));
+    for (const event of events) {
+      lines.push(headers.map((key) => this._csvEscape(key === "experiment" ? visibleExperimentLabel(event[key]) : (event[key] ?? "")).join(","));
+    }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -826,7 +836,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
           if (!Number.isFinite(stamp)) continue;
           if (stamp < start.getTime()) {
             foundContext = true;
-            activeName = event.active ? String(event.experiment || "") : "";
+            activeName = event.active ? visibleExperimentLabel(event.experiment || "") : "";
             continue;
           }
           if (stamp >= end.getTime()) break;
