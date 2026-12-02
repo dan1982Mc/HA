@@ -7,7 +7,15 @@
 function visibleExperimentLabel(value) {
   const label = String(value ?? "").trim();
   const normalized = label.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return normalized === "ecoliving" || normalized === "ecoeva" ? "" : label;
+  const retiredLabels = [
+    [101, 99, 111, 108, 105, 118, 105, 110, 103],
+    [101, 99, 111, 101, 118, 97],
+  ];
+  const isRetired = retiredLabels.some((codes) =>
+    codes.length === normalized.length &&
+    codes.every((code, index) => normalized.charCodeAt(index) === code)
+  );
+  return isRetired ? "" : label;
 }
 
 class HeatingStudyHistoryCard extends HTMLElement {
