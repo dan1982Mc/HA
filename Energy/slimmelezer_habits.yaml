@@ -921,6 +921,8 @@ template:
         icon: mdi:clipboard-check-outline
         state: >
           {% set reasons = [] %}
+          {% set dan_state = states('binary_sensor.dan_presence_combined') %}
+          {% set anca_state = states('binary_sensor.anca_presence_combined') %}
           {% set motion_states = [
             ('Kitchen', states('binary_sensor.kitchen_motion_sensor')),
             ('Small bedroom', states('binary_sensor.small_bedroom_motion_occupancy')),
@@ -941,37 +943,121 @@ template:
               {% set reasons = reasons + [motion[0] ~ ' unavailable (' ~ motion[1] ~ ')'] %}
             {% endif %}
           {% endfor %}
-          {% if motion_ns.active == 0 %}
-            {% set reasons = reasons + ['No motion currently detected; empty confirmation also requires Dan to report away'] %}
+          {% if motion_ns.active == 0 and motion_ns.online == (motion_states | count) and dan_state == 'off' %}
+            {% if is_state('binary_sensor.energy_house_empty', 'on') %}
+              {% set reasons = reasons + ['Dan is away and all six motion sensors are clear; empty confirmed'] %}
+            {% else %}
+              {% set reasons = reasons + ['Dan is away and all six motion sensors are clear; 10-minute empty confirmation is running'] %}
+            {% endif %}
+          {% elif motion_ns.active == 0 %}
+            {% set reasons = reasons + ['No motion currently detected'] %}
           {% endif %}
           {% if motion_ns.online < (motion_states | count) %}
             {% set reasons = reasons + ['Motion sensor coverage incomplete; empty status is blocked'] %}
           {% endif %}
-          {% set dan_state = states('binary_sensor.dan_presence_combined') %}
           {% if dan_state == 'on' %}
-            {% set reasons = reasons + ['Dan phone reports home (required occupancy condition)'] %}
+            {% set reasons = reasons + ['Dan presence reports home (occupancy signal)'] %}
           {% elif dan_state == 'off' %}
-            {% set reasons = reasons + ['Dan phone reports away (required for empty confirmation)'] %}
+            {% set reasons = reasons + ['Dan presence reports away (required for empty confirmation)'] %}
           {% else %}
-            {% set reasons = reasons + ['Dan phone status unavailable; empty status is blocked'] %}
+            {% set reasons = reasons + ['Dan presence is ' ~ dan_state ~ '; empty status is blocked'] %}
           {% endif %}
-          {% set anca_state = states('binary_sensor.anca_presence_combined') %}
           {% if anca_state == 'on' %}
-            {% set reasons = reasons + ['Anca phone confirms home (confirmation only; does not decide occupancy)'] %}
+            {% set reasons = reasons + ['Anca presence indicates home (diagnostic only; does not change occupancy)'] %}
           {% elif anca_state == 'off' %}
-            {% set reasons = reasons + ['Anca phone reports away (confirmation only; does not decide occupancy)'] %}
+            {% set reasons = reasons + ['Anca presence indicates away (diagnostic only; does not change occupancy)'] %}
           {% else %}
-            {% set reasons = reasons + ['Anca phone confirmation unavailable (no effect on occupancy)'] %}
+            {% set reasons = reasons + ['Anca presence is ' ~ anca_state ~ ' (diagnostic only; no effect on occupancy)'] %}
           {% endif %}
-          {{ reasons | join('; ') if reasons | count > 0 else 'Occupancy is inferred from Dan presence and motion only' }}
+          {{ reasons | join('; ') if reasons | count > 0 else 'No occupancy evidence; checking Dan presence and motion coverage' }}
         attributes:
-          people_away: >
-            {{ is_state('binary_sensor.anca_presence_combined', 'off')
-               and is_state('binary_sensor.dan_presence_combined', 'off') }}
+          dan_away: "{{ is_state('binary_sensor.dan_presence_combined', 'off') }}"
+          dan_phone_presence: "{{ states('binary_sensor.dan_presence_combined') }}"
           anca_phone_confirmation: "{{ states('binary_sensor.anca_presence_combined') }}"
-          dan_phone_diagnostic: "{{ states('binary_sensor.dan_presence_combined') }}"
-          dan_presence_required: "{{ states('binary_sensor.dan_presence_combined') }}"
+          motion_active_count: >
+            {% set values = [
+              states('binary_sensor.kitchen_motion_sensor'),
+              states('binary_sensor.small_bedroom_motion_occupancy'),
+              states('binary_sensor.bathroom_motion_occupancy'),
+              states('binary_sensor.big_bedroom_motion_occupancy'),
+              states('binary_sensor.hal_motion_all'),
+              states('binary_sensor.living_room_motion_all')
+            ] %}
+            {{ values | select('eq', 'on') | list | count }}
+          motion_online_count: >
+            {% set values = [
+              states('binary_sensor.kitchen_motion_sensor'),
+              states('binary_sensor.small_bedroom_motion_occupancy'),
+              states('binary_sensor.bathroom_motion_occupancy'),
+              states('binary_sensor.big_bedroom_motion_occupancy'),
+              states('binary_sensor.hal_motion_all'),
+              states('binary_sensor.living_room_motion_all')
+            ] %}
+            {{ values | select('in', ['on', 'off']) | list | count }}
           entry_contact_open: "{{ is_state('binary_sensor.energy_entry_contact_open', 'on') }}"
+
+      - name: Energy House Occupancy Status
+        unique_id: energy_house_occupancy_status
+        icon: mdi:home-search-outline
+        state: >
+          {% set dan_state = states('binary_sensor.dan_presence_combined') %}
+          {% set motion_values = [
+            states('binary_sensor.kitchen_motion_sensor'),
+            states('binary_sensor.small_bedroom_motion_occupancy'),
+            states('binary_sensor.bathroom_motion_occupancy'),
+            states('binary_sensor.big_bedroom_motion_occupancy'),
+            states('binary_sensor.hal_motion_all'),
+            states('binary_sensor.living_room_motion_all')
+          ] %}
+          {% set motion_ns = namespace(online=0, active=0) %}
+          {% for value in motion_values %}
+            {% if value in ['on', 'off'] %}
+              {% set motion_ns.online = motion_ns.online + 1 %}
+            {% endif %}
+            {% if value == 'on' %}
+              {% set motion_ns.active = motion_ns.active + 1 %}
+            {% endif %}
+          {% endfor %}
+          {% if dan_state == 'on' or motion_ns.active > 0 %}
+            occupied
+          {% elif dan_state not in ['on', 'off'] or motion_ns.online < (motion_values | count) %}
+            sensor_issue
+          {% elif is_state('binary_sensor.energy_house_empty', 'on') %}
+            empty
+          {% else %}
+            checking_empty
+          {% endif %}
+        attributes:
+          dan_presence: "{{ states('binary_sensor.dan_presence_combined') }}"
+          anca_presence_diagnostic: "{{ states('binary_sensor.anca_presence_combined') }}"
+          motion_active_count: >
+            {% set values = [
+              states('binary_sensor.kitchen_motion_sensor'),
+              states('binary_sensor.small_bedroom_motion_occupancy'),
+              states('binary_sensor.bathroom_motion_occupancy'),
+              states('binary_sensor.big_bedroom_motion_occupancy'),
+              states('binary_sensor.hal_motion_all'),
+              states('binary_sensor.living_room_motion_all')
+            ] %}
+            {{ values | select('eq', 'on') | list | count }}
+          motion_online_count: >
+            {% set values = [
+              states('binary_sensor.kitchen_motion_sensor'),
+              states('binary_sensor.small_bedroom_motion_occupancy'),
+              states('binary_sensor.bathroom_motion_occupancy'),
+              states('binary_sensor.big_bedroom_motion_occupancy'),
+              states('binary_sensor.hal_motion_all'),
+              states('binary_sensor.living_room_motion_all')
+            ] %}
+            {{ values | select('in', ['on', 'off']) | list | count }}
+          motion_total_count: 6
+          kitchen_motion: "{{ states('binary_sensor.kitchen_motion_sensor') }}"
+          small_bedroom_motion: "{{ states('binary_sensor.small_bedroom_motion_occupancy') }}"
+          bathroom_motion: "{{ states('binary_sensor.bathroom_motion_occupancy') }}"
+          big_bedroom_motion: "{{ states('binary_sensor.big_bedroom_motion_occupancy') }}"
+          hall_motion: "{{ states('binary_sensor.hal_motion_all') }}"
+          living_room_motion: "{{ states('binary_sensor.living_room_motion_all') }}"
+          empty_confirmation: "{{ states('binary_sensor.energy_house_empty') }}"
   - binary_sensor:
       - name: Energy Shower Start Conditions Met
         unique_id: energy_shower_start_conditions_met
@@ -1006,30 +1092,41 @@ template:
              or is_state('binary_sensor.hal_motion_all', 'on')
              or is_state('binary_sensor.living_room_motion_all', 'on') }}
 
-      # "Someone home" means Dan reports home, motion is detected, or the
-      # required 10-minute empty confirmation has not completed.
+      # This binary sensor represents positive occupancy evidence only.
+      # It does NOT treat the 10-minute empty-confirmation period as proof of occupancy.
       - name: Energy Someone Home
         unique_id: energy_someone_home
         icon: mdi:home-account
         availability: >
-          {{ states('binary_sensor.energy_house_empty') in ['on', 'off'] }}
+          {{ states('binary_sensor.dan_presence_combined') in ['on', 'off']
+             and states('binary_sensor.energy_motion_detected') in ['on', 'off'] }}
         state: >
-          {{ is_state('binary_sensor.energy_house_empty', 'off') }}
+          {{ is_state('binary_sensor.dan_presence_combined', 'on')
+             or is_state('binary_sensor.energy_motion_detected', 'on') }}
 
-      # Empty requires Dan to report away AND all six motion sensors to be
-      # online with no motion for 10 uninterrupted minutes. Anca is diagnostic
-      # only. If Dan or a motion sensor is unavailable, do not assume the home empty.
+      # Empty requires Dan to report away AND every monitored motion sensor to
+      # be online and clear for 10 uninterrupted minutes. Anca is diagnostic only.
+      # Evaluate each deciding input directly so sensor coverage is explicit.
       - name: Energy House Empty
         unique_id: energy_house_empty
         icon: mdi:home-export-outline
         availability: >
-          {{ states('binary_sensor.energy_motion_detected') in ['on', 'off']
-             and states('binary_sensor.dan_presence_combined') in ['on', 'off'] }}
+          {{ states('binary_sensor.dan_presence_combined') in ['on', 'off']
+             and states('binary_sensor.kitchen_motion_sensor') in ['on', 'off']
+             and states('binary_sensor.small_bedroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.bathroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.big_bedroom_motion_occupancy') in ['on', 'off']
+             and states('binary_sensor.hal_motion_all') in ['on', 'off']
+             and states('binary_sensor.living_room_motion_all') in ['on', 'off'] }}
         state: >
-          {{ is_state('binary_sensor.energy_motion_detected', 'off')
-             and is_state('binary_sensor.dan_presence_combined', 'off') }}
+          {{ is_state('binary_sensor.dan_presence_combined', 'off')
+             and is_state('binary_sensor.kitchen_motion_sensor', 'off')
+             and is_state('binary_sensor.small_bedroom_motion_occupancy', 'off')
+             and is_state('binary_sensor.bathroom_motion_occupancy', 'off')
+             and is_state('binary_sensor.big_bedroom_motion_occupancy', 'off')
+             and is_state('binary_sensor.hal_motion_all', 'off')
+             and is_state('binary_sensor.living_room_motion_all', 'off') }}
         delay_on: "00:10:00"
-
       # Contact sensors are retained as diagnostics, but do NOT block the
       # empty-house state. A door/window left open should not imply occupancy.
       - name: Energy Entry Contact Open

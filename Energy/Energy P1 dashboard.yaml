@@ -968,12 +968,14 @@ views:
                     - font-size: 11px
                     - opacity: 0.6
               - type: custom:button-card
-                entity: binary_sensor.energy_house_empty
-                name: House empty status
+                entity: sensor.energy_house_occupancy_status
+                name: House occupancy status
                 icon: mdi:home-search-outline
                 show_state: false
                 show_label: true
                 triggers_update:
+                  - sensor.energy_house_occupancy_status
+                  - binary_sensor.energy_house_empty
                   - binary_sensor.energy_someone_home
                   - binary_sensor.energy_motion_detected
                   - sensor.energy_house_empty_check
@@ -981,19 +983,20 @@ views:
                   - binary_sensor.anca_presence_combined
                 label: |
                   [[[
+                    const status = entity?.state;
+                    const details = states['sensor.energy_house_occupancy_status']?.attributes ?? {};
                     const dan = states['binary_sensor.dan_presence_combined']?.state;
-                    const motionState = states['binary_sensor.energy_motion_detected']?.state;
-                    const motion = motionState === 'on';
-                    const someoneHome = states['binary_sensor.energy_someone_home']?.state === 'on';
-                    if (!entity || ['unknown', 'unavailable'].includes(entity.state)) {
-                      if (!['on', 'off'].includes(dan)) return 'STATUS UNAVAILABLE · Dan presence is unavailable';
-                      return 'STATUS UNAVAILABLE · check all six motion sensors';
+                    const active = Number(details.motion_active_count ?? 0);
+                    const online = Number(details.motion_online_count ?? 0);
+                    if (status === 'occupied') {
+                      if (dan === 'on') return 'OCCUPIED · Dan presence reports home';
+                      if (active > 0) return 'OCCUPIED · ' + active + ' motion sensor(s) detect activity';
+                      return 'OCCUPIED · positive occupancy signal';
                     }
-                    if (entity.state === 'on') return 'EMPTY CONFIRMED · Dan away + no motion for 10 minutes';
-                    if (dan === 'on') return 'OCCUPIED · Dan presence confirms home';
-                    if (motion) return 'OCCUPIED · motion detected';
-                    if (someoneHome) return 'NOT EMPTY · waiting for 10-minute no-motion confirmation';
-                    return 'NOT CONFIRMED EMPTY · check Dan presence and motion';
+                    if (status === 'checking_empty') return 'CHECKING EMPTY · Dan away + all six motion sensors clear; 10-minute confirmation running';
+                    if (status === 'empty') return 'EMPTY CONFIRMED · Dan away + no motion for 10 minutes';
+                    if (status === 'sensor_issue') return 'SENSOR ISSUE · Dan presence ' + dan + '; motion coverage ' + online + '/6 online';
+                    return 'STATUS INITIALIZING · ' + (status ?? 'unknown');
                   ]]]
                 tap_action:
                   action: more-info
@@ -1010,14 +1013,16 @@ views:
                           - type: entities
                             title: Home state
                             entities:
+                              - entity: sensor.energy_house_occupancy_status
+                                name: Occupancy status (occupied / checking / empty / sensor issue)
                               - entity: binary_sensor.energy_house_empty
-                                name: Home empty (10-minute motion-free confirmation)
+                                name: Confirmed empty (10-minute motion-free confirmation)
                               - entity: sensor.energy_house_empty_hours_today
                                 name: Empty hours today
                               - entity: sensor.energy_house_empty_check
                                 name: Why not empty?
                               - entity: binary_sensor.energy_someone_home
-                                name: Not confirmed empty (Dan + motion)
+                                name: Positive occupancy signal (Dan home or motion)
                               - entity: binary_sensor.energy_motion_detected
                                 name: Motion detected (deciding signal)
                               - entity: binary_sensor.energy_entry_contact_open
@@ -1025,7 +1030,7 @@ views:
                               - entity: binary_sensor.dan_presence_combined
                                 name: Dan phone presence (required condition)
                               - entity: binary_sensor.anca_presence_combined
-                                name: Anca phone presence (confirmation only)
+                                name: Anca phone presence (indicative only; not decisive)
                           - type: history-graph
                             title: Empty home vs electricity demand · 24 hours
                             hours_to_show: 24
@@ -1055,28 +1060,33 @@ views:
                                 name: Dining exterior contact
                           - type: markdown
                             content: >
-                              **What this status means**
+                               **What this status means**
 
-                              ON = Dan reports away AND no monitored motion has
-                              been detected for 10 continuous minutes, with all six
-                              motion sensors online.
+                               OCCUPIED = Dan's combined presence sensor reports home OR
+                               any monitored motion sensor detects activity.
 
-                              OFF = Dan reports home, motion has been detected, or
-                              the ten-minute no-motion confirmation has not finished.
-                              Unavailable = Dan's presence or at least one motion
-                              sensor is unavailable. The thermostat safely uses the
-                              home target rather than assuming the apartment is empty.
+                               CHECKING EMPTY = Dan reports away and all six motion
+                               sensors are clear; the 10-minute no-motion confirmation
+                               is still running. This is NOT reported as occupied.
 
-                              **What is included**
+                               EMPTY = Dan reports away and all six motion sensors have
+                               remained clear for 10 continuous minutes.
 
-                              Required inputs: Dan's phone presence and the kitchen,
-                              small bedroom, bathroom, big bedroom, hall and living
-                              room motion sensors. Anca's phone presence is shown as
-                              confirmation/diagnostics only and does not change the
-                              inferred home/away state.
+                               SENSOR ISSUE = Dan presence or at least one required
+                               motion sensor is unavailable. The thermostat safely
+                               keeps the home target rather than assuming the apartment
+                               is empty.
 
-                              Entry contacts are shown for diagnosis only and do
-                              not affect the empty result.
+                               **What is included**
+
+                               Deciding inputs: Dan's combined phone-presence sensor and
+                               the kitchen, small bedroom, bathroom, big bedroom, hall
+                               and living room motion sensors. Anca's phone presence is
+                               indicative/diagnostic only; it never decides occupancy
+                               and never blocks the empty result.
+
+                               Entry contacts are shown for diagnosis only and do
+                               not affect the empty result.
                 styles:
                   card:
                     - min-height: 68px
