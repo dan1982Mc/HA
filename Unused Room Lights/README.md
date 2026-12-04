@@ -61,7 +61,7 @@ This folder contains a development package and a separate YAML dashboard for the
 
 ## Diagnostics and action outcomes
 
-The Diagnostics view shows a reason/countdown sensor for each room, its readiness binary sensor, assigned activity inputs, and target light states. The reason sensor identifies unavailable inputs, active motion/contact, all target lights OFF, time restrictions, remaining timeout, or full readiness.
+The Diagnostics view no longer repeats eight room cards. Its live exception table lists only rooms that have a target light ON (or unavailable) while readiness is OFF, shows the exact status-sensor reason, and reports the state of every target light in that room. Active/unavailable activity inputs are named in the reason; timeout countdowns and the Hallway/Eva pause are shown there too. Rooms with all target lights OFF are omitted because no switch-off is needed.
 
 The shared room handler records each eligible execution:
 - **DRY RUN:** records the simulated switch-off without sending a light command.
@@ -69,7 +69,7 @@ The shared room handler records each eligible execution:
 - **SUCCESS:** all target light entities reported OFF within 10 seconds of the OFF command.
 - **FAILURE:** one or more target lights did not confirm OFF within 10 seconds.
 
-Each execution updates the last-action timestamp, room and outcome, increments its persistent result counter, and creates a Logbook event. The Diagnostics page shows the latest result, cumulative counters, readiness history and Logbook entries from the last seven days. The Logbook's actual historical retention depends on Home Assistant Recorder settings.
+Each handler execution updates the last-action timestamp, room and outcome, increments its persistent result counter, and creates a Logbook event. The Diagnostics page shows the latest result, cumulative counters, a 12-hour readiness history and a 7-day Logbook audit of attempts plus target-light state changes. The counters restore across restarts; the Logbook's actual historical retention depends on Home Assistant Recorder settings.
 
 ## Important behaviour
 
