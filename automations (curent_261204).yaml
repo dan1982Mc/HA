@@ -4010,11 +4010,11 @@
 - id: '1790188314257'
   alias: 'Toilet - Light Off After Exit'
   description: >-
-    After two completed toilet door-close events, toggle the toilet switch OFF
-    only when the door stays closed, the illuminance sensor is valid and above
-    the adjustable threshold, and the switch reports ON for the full delay.
-    The script rechecks the safety conditions before toggling, then verifies
-    the switch reports OFF and records the result.
+    After two completed toilet door-close events, toggle the toilet switch
+    when the door stays closed and illuminance remains above the adjustable
+    threshold for the configured delay. The switch state is not checked.
+    Success requires the door to remain closed and illuminance to fall to or
+    below the threshold within the confirmation timeout.
   triggers:
     - trigger: template
       id: eligible_stable
@@ -4820,7 +4820,7 @@
         name: Toilet - Controls initialized
         message: >-
           Initial tuning loaded: 35-minute door-cycle reset, 10-minute
-          switch-off delay, 50 lx threshold, 10-second switch confirmation.
+          switch-off delay, 50 lx threshold, 10-second sensor confirmation.
           Dry-run enabled.
         entity_id: input_boolean.toilet_light_off_dry_run
   mode: single
