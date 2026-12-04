@@ -63,6 +63,8 @@ This folder contains a development package and a separate YAML dashboard for the
 
 The Diagnostics view no longer repeats eight room cards. Its live exception table lists only rooms that have a target light ON (or unavailable) while readiness is OFF, shows the exact status-sensor reason, and reports the state of every target light in that room. Active/unavailable activity inputs are named in the reason; timeout countdowns and the Hallway/Eva pause are shown there too. Rooms with all target lights OFF are omitted because no switch-off is needed.
 
+The four room action counters (`counter.unused_room_lights_action_success`, `counter.unused_room_lights_action_failed`, `counter.unused_room_lights_action_dry_run` and `counter.unused_room_lights_action_blocked`) are defined in this package with `restore: true`. Counter YAML helpers do not support the normal YAML reload; after adding or changing these counter definitions, perform a full Home Assistant restart. The Diagnostics view displays a setup warning instead of missing-entity rows when any counter has not loaded.
+
 The shared room handler records each eligible execution:
 - **DRY RUN:** records the simulated switch-off without sending a light command.
 - **BLOCKED:** the master permission or readiness condition changed before execution.
