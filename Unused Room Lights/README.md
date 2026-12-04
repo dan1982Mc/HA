@@ -60,3 +60,7 @@ This folder contains a development package and a separate YAML dashboard for the
 ## Important behaviour
 
 The timer age is calculated from the latest state change among the assigned sensors and any target light that is currently ON. This prevents a target light being switched ON after a long inactive period from being immediately switched OFF. For grouped lights, the group entity's own state changes are what the automation can observe; switching another member ON while the group is already ON may not change the group's `last_changed` timestamp.
+
+### Existing toilet door-cycle counter dependency
+
+The toilet automations continue to use `counter.toilet_door_cycles`, which was already referenced by the previous toilet automations. It is intentionally not redefined in this package to avoid creating a duplicate if it is already a UI helper. Before enabling the package, confirm that this existing counter entity is present in **Settings → Devices & services → Helpers**. If it is missing, create a Counter helper with entity ID `counter.toilet_door_cycles`, initial value 0, step 1, minimum 0, maximum 2, and restore enabled.
