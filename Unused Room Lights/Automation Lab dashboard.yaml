@@ -383,7 +383,6 @@ views:
         entities:
           - automation.toilet_count_door_cycles
           - automation.toilet_light_off_after_exit
-          - automation.toilet_initialize_tuning_controls
           - binary_sensor.toilet_door_contact
           - counter.toilet_door_cycles
           - binary_sensor.toilet_light_off_eligible
