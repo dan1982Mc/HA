@@ -1,215 +1,217 @@
 views:
   - title: Room timers
-    type: masonry
+    type: panel
     path: unused-room-lights
     icon: mdi:lightbulb-auto
     cards:
-      - type: markdown
-        content: |
-          # Unused Room Lights
-          Development and troubleshooting controls. Each room has an independent timeout.
-
-          **Dry-run is ON by default.** In dry-run mode the automation writes the decision to the Logbook but does not switch lights off. Turn Dry-run OFF to enable real switch-off actions.
-
-          Countdown/status sensors refresh once per minute. Changing a timeout recalculates the remaining time without editing or reloading the automation.
-
-      - type: entities
-        title: Master controls
-        show_header_toggle: false
-        state_color: true
-        entities:
-          - entity: input_boolean.unused_room_lights_enabled
-            name: Master enable
-          - entity: input_boolean.unused_room_lights_dry_run
-            name: Dry-run (log only)
-          - entity: automation.unused_room_lights_master
-            name: Master automation
-
-      - type: grid
-        columns: 2
-        square: false
+        - type: vertical-stack
         cards:
-          - type: entities
-            title: Kitchen
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_kitchen_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_kitchen_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_kitchen_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.kitchen_motion_sensor
-                name: Kitchen motion
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Hall SwitchBot plinth
-              - type: section
-                label: Target lights
-              - entity: light.kitchen_lights_all
-                name: Kitchen lights
+      - type: markdown
+          content: |
+            # Unused Room Lights
+            Development and troubleshooting controls. Each room has an independent timeout.
 
-          - type: entities
-            title: Small bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_small_bedroom_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_small_bedroom_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_small_bedroom_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.small_bedroom_motion_occupancy
-                name: Small bedroom motion
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Kitchen exhaust motion
-              - type: section
-                label: Target lights
-              - entity: light.small_bed_lights_all
-                name: Small bedroom lights
+            **Dry-run is ON by default.** In dry-run mode the automation writes the decision to the Logbook but does not switch lights off. Turn Dry-run OFF to enable real switch-off actions.
 
-          - type: entities
-            title: Bathroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_bathroom_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_bathroom_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_bathroom_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.bathroom_motion_occupancy
-                name: Bathroom motion
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Kitchen exhaust motion
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Hall SwitchBot plinth
-              - type: section
-                label: Target lights
-              - entity: light.bathroom_lights_all
-                name: Bathroom lights
+            Countdown/status sensors refresh once per minute. Changing a timeout recalculates the remaining time without editing or reloading the automation.
 
-          - type: entities
-            title: Big bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_big_bedroom_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_big_bedroom_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_big_bedroom_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.big_bedroom_motion_occupancy
-                name: Big bedroom motion
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Kitchen exhaust motion
-              - type: section
-                label: Target lights
-              - entity: light.big_bedroom_light
-                name: Big bedroom light
+        - type: entities
+          title: Master controls
+          show_header_toggle: false
+          state_color: true
+          entities:
+            - entity: input_boolean.unused_room_lights_enabled
+              name: Master enable
+            - entity: input_boolean.unused_room_lights_dry_run
+              name: Dry-run (log only)
+            - entity: automation.unused_room_lights_master
+              name: Master automation
 
-          - type: entities
-            title: Dining
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_dining_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_dining_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_dining_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.contactsensor_front_door
-                name: Front-door contact
-              - type: section
-                label: Target lights
-              - entity: light.dining_lights_all
-                name: Dining lights
+        - type: grid
+              columns: 3
+          square: false
+          cards:
+            - type: entities
+              title: Kitchen
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_kitchen_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_kitchen_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_kitchen_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.kitchen_motion_sensor
+                  name: Kitchen motion
+                - entity: binary_sensor.motionsensor_hal_switchbot_plinth
+                  name: Hall SwitchBot plinth
+                - type: section
+                  label: Target lights
+                - entity: light.kitchen_lights_all
+                  name: Kitchen lights
 
-          - type: entities
-            title: Hallway and Eva evening light
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_hallway_eva_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_hallway_eva_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_hallway_eva_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Hall SwitchBot plinth
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Kitchen exhaust motion
-              - type: section
-                label: Target lights
-              - entity: light.eva_light
-                name: Eva light
-              - entity: light.hal_lights_all
-                name: Hallway lights
+            - type: entities
+              title: Small bedroom
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_small_bedroom_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_small_bedroom_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_small_bedroom_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.small_bedroom_motion_occupancy
+                  name: Small bedroom motion
+                - entity: binary_sensor.motionsensor_kitchen_exhaust
+                  name: Kitchen exhaust motion
+                - type: section
+                  label: Target lights
+                - entity: light.small_bed_lights_all
+                  name: Small bedroom lights
 
-          - type: entities
-            title: Living area
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_living_area_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_living_area_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_living_area_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.sensor_motion_bedroom_1_motion
-                name: Bedroom 1 motion
-              - entity: binary_sensor.motionsensor_kitchen_switchbot_plinth
-                name: Kitchen SwitchBot plinth
-              - type: section
-                label: Target lights
-              - entity: light.light_living_led_strip
-                name: Living LED strip
-              - entity: light.yeelink_mono6_e86b_switch_status
-                name: Yeelight 1
-              - entity: light.yeelink_mono6_2ed7_light
-                name: Yeelight 2
+            - type: entities
+              title: Bathroom
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_bathroom_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_bathroom_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_bathroom_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.bathroom_motion_occupancy
+                  name: Bathroom motion
+                - entity: binary_sensor.motionsensor_kitchen_exhaust
+                  name: Kitchen exhaust motion
+                - entity: binary_sensor.motionsensor_hal_switchbot_plinth
+                  name: Hall SwitchBot plinth
+                - type: section
+                  label: Target lights
+                - entity: light.bathroom_lights_all
+                  name: Bathroom lights
 
-          - type: entities
-            title: Eva bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: input_number.unused_room_lights_eva_bedroom_minutes
-                name: No-motion timeout (min)
-              - entity: sensor.unused_room_lights_eva_bedroom_status
-                name: Countdown / status
-              - entity: binary_sensor.unused_room_lights_eva_bedroom_ready
-                name: Ready to switch off
-              - type: section
-                label: Assigned sensors
-              - entity: binary_sensor.motionsensor_hal_switchbot_front_door
-                name: Hall SwitchBot front door
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Hall SwitchBot plinth
-              - type: section
-                label: Target lights
-              - entity: light.eva_bedroom_light
-                name: Eva bedroom light
+            - type: entities
+              title: Big bedroom
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_big_bedroom_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_big_bedroom_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_big_bedroom_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.big_bedroom_motion_occupancy
+                  name: Big bedroom motion
+                - entity: binary_sensor.motionsensor_kitchen_exhaust
+                  name: Kitchen exhaust motion
+                - type: section
+                  label: Target lights
+                - entity: light.big_bedroom_light
+                  name: Big bedroom light
+
+            - type: entities
+              title: Dining
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_dining_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_dining_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_dining_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.contactsensor_front_door
+                  name: Front-door contact
+                - type: section
+                  label: Target lights
+                - entity: light.dining_lights_all
+                  name: Dining lights
+
+            - type: entities
+              title: Hallway and Eva evening light
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_hallway_eva_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_hallway_hallway_eva_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.motionsensor_hal_switchbot_plinth
+                  name: Hall SwitchBot plinth
+                - entity: binary_sensor.motionsensor_kitchen_exhaust
+                  name: Kitchen exhaust motion
+                - type: section
+                  label: Target lights
+                - entity: light.eva_light
+                  name: Eva light
+                - entity: light.hal_lights_all
+                  name: Hallway lights
+
+            - type: entities
+              title: Living area
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_living_area_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_living_area_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_living_area_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.sensor_motion_bedroom_1_motion
+                  name: Bedroom 1 motion
+                - entity: binary_sensor.motionsensor_kitchen_switchbot_plinth
+                  name: Kitchen SwitchBot plinth
+                - type: section
+                  label: Target lights
+                - entity: light.light_living_led_strip
+                  name: Living LED strip
+                - entity: light.yeelink_mono6_e86b_switch_status
+                  name: Yeelight 1
+                - entity: light.yeelink_mono6_2ed7_light
+                  name: Yeelight 2
+
+            - type: entities
+              title: Eva bedroom
+              show_header_toggle: false
+              state_color: true
+              entities:
+                - entity: input_number.unused_room_lights_eva_bedroom_minutes
+                  name: No-motion timeout (min)
+                - entity: sensor.unused_room_lights_eva_bedroom_status
+                  name: Countdown / status
+                - entity: binary_sensor.unused_room_lights_eva_bedroom_ready
+                  name: Ready to switch off
+                - type: section
+                  label: Assigned sensors
+                - entity: binary_sensor.motionsensor_hal_switchbot_front_door
+                  name: Hall SwitchBot front door
+                - entity: binary_sensor.motionsensor_hal_switchbot_plinth
+                  name: Hall SwitchBot plinth
+                - type: section
+                  label: Target lights
+                - entity: light.eva_bedroom_light
+                  name: Eva bedroom light
 
   - title: Diagnostics
     type: masonry
@@ -239,7 +241,7 @@ views:
             name: Big bedroom
           - entity: binary_sensor.unused_room_lights_dining_ready
             name: Dining
-          - entity: binary_sensor.unused_room_lights_hallway_eva_ready
+          - entity: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
             name: Hallway and Eva evening light
           - entity: binary_sensor.unused_room_lights_living_area_ready
             name: Living area
@@ -272,7 +274,7 @@ views:
           - binary_sensor.unused_room_lights_bathroom_ready
           - binary_sensor.unused_room_lights_big_bedroom_ready
           - binary_sensor.unused_room_lights_dining_ready
-          - binary_sensor.unused_room_lights_hallway_eva_ready
+          - binary_sensor.unused_room_lights_hallway_hallway_eva_ready
           - binary_sensor.unused_room_lights_living_area_ready
           - binary_sensor.unused_room_lights_eva_bedroom_ready
 
