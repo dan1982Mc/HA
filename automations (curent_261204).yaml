@@ -4010,10 +4010,11 @@
 - id: '1790188314257'
   alias: 'Toilet - Light Off After Exit'
   description: >-
-    After two completed toilet door-close events, turn the toilet switch OFF
+    After two completed toilet door-close events, toggle the toilet switch OFF
     only when the door stays closed, the illuminance sensor is valid and above
     the adjustable threshold, and the switch reports ON for the full delay.
-    Verify the switch reports OFF and record the result.
+    The script rechecks the safety conditions before toggling, then verifies
+    the switch reports OFF and records the result.
   triggers:
     - trigger: template
       id: eligible_stable
