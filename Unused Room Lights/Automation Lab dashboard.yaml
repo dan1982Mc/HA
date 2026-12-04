@@ -275,3 +275,126 @@ views:
           - binary_sensor.unused_room_lights_hallway_eva_ready
           - binary_sensor.unused_room_lights_living_area_ready
           - binary_sensor.unused_room_lights_eva_bedroom_ready
+
+  - title: Toilet diagnostics
+    path: toilet-diagnostics
+    icon: mdi:toilet
+    cards:
+      - type: markdown
+        content: |
+          # Toilet light – diagnostics and tuning
+
+          This view monitors the toilet door-cycle counter and the automatic light-off decision.
+
+          **Switch-off sequence:** two completed door closes; door remains closed; illuminance sensor is available and above the threshold; toilet switch is ON; all conditions stay true for the configured delay. The action is an explicit OFF command, followed by a state confirmation. It never uses toggle.
+
+          Dry-run is enabled by the first-install initializer. In dry-run, the action is recorded but the switch is not changed. Check the sensor readings and results before turning dry-run OFF.
+
+      - type: entities
+        title: Current decision and controls
+        show_header_toggle: false
+        state_color: true
+        entities:
+          - entity: sensor.toilet_light_off_status
+            name: Current decision / blocking reason
+          - entity: binary_sensor.toilet_light_off_eligible
+            name: All safety checks satisfied
+          - entity: input_boolean.toilet_light_off_dry_run
+            name: Dry-run (ON = no physical switch command)
+          - entity: automation.toilet_count_door_cycles
+            name: Count door cycles
+          - entity: automation.toilet_light_off_after_exit
+            name: Light off after exit
+          - entity: automation.toilet_initialize_tuning_controls
+            name: Initialize tuning controls
+
+      - type: entities
+        title: Adjustable inputs
+        show_header_toggle: false
+        entities:
+          - entity: input_number.toilet_door_cycle_reset_minutes
+            name: Reset counter after quiet period (minutes)
+          - entity: input_number.toilet_light_off_delay_minutes
+            name: Stable-closed delay (minutes)
+          - entity: input_number.toilet_light_off_lux_threshold
+            name: Minimum illuminance (lx)
+          - entity: input_number.toilet_light_off_verify_seconds
+            name: Switch OFF confirmation timeout (seconds)
+          - entity: input_button.toilet_light_off_retry
+            name: Retry now (still requires all safety checks)
+
+      - type: entities
+        title: Physical inputs
+        show_header_toggle: false
+        state_color: true
+        entities:
+          - entity: binary_sensor.toilet_door_contact
+            name: Toilet door contact
+          - entity: counter.toilet_door_cycles
+            name: Completed door-close count (max 2)
+          - entity: timer.toilet_door_cycle_reset
+            name: Quiet-period reset timer
+          - entity: input_datetime.toilet_door_last_closed
+            name: Last door close
+          - entity: sensor.toilet_light_sensor_illuminance
+            name: Illuminance
+          - entity: switch.bot_3061_toilet_2
+            name: Toilet light switch
+
+      - type: entities
+        title: Outcomes and statistics
+        show_header_toggle: false
+        entities:
+          - entity: input_text.toilet_light_off_last_result
+            name: Last result
+          - entity: input_datetime.toilet_light_off_last_attempt
+            name: Last evaluated attempt
+          - entity: input_text.toilet_door_cycle_status
+            name: Door-cycle status
+          - entity: counter.toilet_light_off_success
+            name: Verified successes
+          - entity: counter.toilet_light_off_failed
+            name: Switch-off failures
+          - entity: counter.toilet_light_off_dry_run
+            name: Dry-run simulations
+          - entity: counter.toilet_light_off_blocked
+            name: Blocked / skipped attempts
+          - entity: counter.toilet_light_off_cancelled
+            name: Cancelled countdowns
+
+      - type: history-graph
+        title: Toilet sequence – last 12 hours
+        hours_to_show: 12
+        refresh_interval: 30
+        entities:
+          - entity: binary_sensor.toilet_door_contact
+            name: Door
+          - entity: counter.toilet_door_cycles
+            name: Door cycles
+          - entity: binary_sensor.toilet_light_off_eligible
+            name: Eligible
+          - entity: switch.bot_3061_toilet_2
+            name: Toilet switch
+
+      - type: logbook
+        title: Toilet automation outcomes
+        hours_to_show: 72
+        entities:
+          - automation.toilet_count_door_cycles
+          - automation.toilet_light_off_after_exit
+          - automation.toilet_initialize_tuning_controls
+          - binary_sensor.toilet_door_contact
+          - counter.toilet_door_cycles
+          - binary_sensor.toilet_light_off_eligible
+          - switch.bot_3061_toilet_2
+          - input_text.toilet_light_off_last_result
+
+      - type: markdown
+        content: |
+          **Trace troubleshooting:** open the relevant automation under Settings → Automations & scenes and inspect its Trace. The trace shows each branch and whether the explicit OFF request was followed by an OFF confirmation.
+
+          - Success: switch state was confirmed OFF.
+          - Failure: OFF was requested but not confirmed before the timeout.
+          - Dry run: an eligible switch-off was simulated without switching the light.
+          - Blocked: a required safety check was not satisfied.
+          - Cancelled: the door reopened while the stable-closed delay was pending.
