@@ -4766,14 +4766,23 @@
   alias: 'Toilet - Initialize Tuning Controls'
   description: >-
     Set safe first-install defaults once. Values then restore across restarts
-    because the input_number helpers have no forced initial values.
+    because the input_number helpers have no forced initial values. The
+    minute trigger also allows initialization after a YAML quick reload.
   triggers:
     - trigger: homeassistant
       event: start
+    - trigger: time_pattern
+      minutes: "/1"
   conditions:
     - condition: state
       entity_id: input_boolean.toilet_controls_initialized
       state: "off"
+    - condition: template
+      value_template: >-
+        {{ states('input_number.toilet_door_cycle_reset_minutes') not in ['unknown', 'unavailable']
+           and states('input_number.toilet_light_off_delay_minutes') not in ['unknown', 'unavailable']
+           and states('input_number.toilet_light_off_lux_threshold') not in ['unknown', 'unavailable']
+           and states('input_number.toilet_light_off_verify_seconds') not in ['unknown', 'unavailable'] }}
   actions:
     - action: input_number.set_value
       target:
