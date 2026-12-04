@@ -221,7 +221,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.kitchen_motion_sensor", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
           {% set lights = ["light.kitchen_lights_all"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -229,13 +229,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_kitchen_minutes') | float(15) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_kitchen_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Small bedroom Ready
         unique_id: unused_room_lights_small_bedroom_ready
@@ -244,7 +247,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.small_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
           {% set lights = ["light.small_bed_lights_all"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -252,13 +255,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_small_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_small_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Bathroom Ready
         unique_id: unused_room_lights_bathroom_ready
@@ -267,7 +273,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.bathroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
           {% set lights = ["light.bathroom_lights_all"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -275,13 +281,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_bathroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_bathroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Big bedroom Ready
         unique_id: unused_room_lights_big_bedroom_ready
@@ -290,7 +299,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.big_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
           {% set lights = ["light.big_bedroom_light"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -298,13 +307,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_big_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_big_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Dining Ready
         unique_id: unused_room_lights_dining_ready
@@ -313,7 +325,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.contactsensor_front_door"] %}
           {% set lights = ["light.dining_lights_all"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -321,13 +333,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_dining_minutes') | float(15) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_dining_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Hallway Eva Ready
         unique_id: unused_room_lights_hallway_eva_ready
@@ -336,7 +351,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_plinth", "binary_sensor.motionsensor_kitchen_exhaust"] %}
           {% set lights = ["light.eva_light", "light.hal_lights_all"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -344,13 +359,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_hallway_eva_minutes') | float(3) * 60) and (now().hour >= 23 or now().hour < 20) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_hallway_eva_minutes') | float(3) * 60) and (now().hour >= 23 or now().hour < 20) }}
 
       - name: Unused Room Lights Living area Ready
         unique_id: unused_room_lights_living_area_ready
@@ -359,7 +377,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.sensor_motion_bedroom_1_motion", "binary_sensor.motionsensor_kitchen_switchbot_plinth"] %}
           {% set lights = ["light.light_living_led_strip", "light.yeelink_mono6_e86b_switch_status", "light.yeelink_mono6_2ed7_light"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -367,13 +385,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_living_area_minutes') | float(30) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_living_area_minutes') | float(30) * 60) }}
 
       - name: Unused Room Lights Eva bedroom Ready
         unique_id: unused_room_lights_eva_bedroom_ready
@@ -382,7 +403,7 @@ template:
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_front_door", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
           {% set lights = ["light.eva_bedroom_light"] %}
-          {% set ns = namespace(clear=true, light_on=false, reset_times=[]) %}
+          {% set ns = namespace(clear=true, light_on=false, lights_available=true, reset_times=[]) %}
           {% for entity in sensors %}
             {% if not is_state(entity, 'off') %}
               {% set ns.clear = false %}
@@ -390,13 +411,16 @@ template:
             {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
           {% endfor %}
           {% for entity in lights %}
+            {% if states(entity) in ['unknown', 'unavailable'] %}
+              {% set ns.lights_available = false %}
+            {% endif %}
             {% if is_state(entity, 'on') %}
               {% set ns.light_on = true %}
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_eva_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and ns.lights_available and elapsed >= (states('input_number.unused_room_lights_eva_bedroom_minutes') | float(20) * 60) }}
   - sensor:
       - name: Unused Room Lights Kitchen Status
         unique_id: unused_room_lights_kitchen_status
@@ -641,6 +665,7 @@ template:
 
   - binary_sensor:
       - name: Toilet Light Off Eligible
+        default_entity_id: binary_sensor.toilet_light_off_eligible
         unique_id: toilet_light_off_eligible
         default_entity_id: binary_sensor.toilet_light_off_eligible
         icon: mdi:toilet
@@ -656,6 +681,7 @@ template:
 
   - sensor:
       - name: Toilet Light Off Status
+        default_entity_id: sensor.toilet_light_off_status
         unique_id: toilet_light_off_status
         default_entity_id: sensor.toilet_light_off_status
         icon: mdi:clipboard-pulse-outline
@@ -703,9 +729,18 @@ script:
             min: 1
             max: 60
             unit_of_measurement: min
+      ready_entity:
+        name: Room readiness sensor
+        required: true
+        selector:
+          entity:
+            domain: binary_sensor
     sequence:
       - condition: state
         entity_id: input_boolean.unused_room_lights_enabled
+        state: "on"
+      - condition: state
+        entity_id: "{{ ready_entity }}"
         state: "on"
       - if:
           - condition: state
@@ -781,7 +816,7 @@ script:
               entity_id: switch.bot_3061_toilet_2
             continue_on_error: true
           - wait_template: "{{ is_state('switch.bot_3061_toilet_2', 'off') }}"
-            timeout: "{{ states('input_number.toilet_light_off_verify_seconds') | int(10) }}"
+            timeout: "{{ '00:00:%02d' | format(states('input_number.toilet_light_off_verify_seconds') | int(10)) }}"
             continue_on_timeout: true
           - if:
               - condition: state
