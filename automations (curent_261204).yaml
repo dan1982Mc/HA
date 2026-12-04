@@ -3891,81 +3891,267 @@
       entity_id: media_player.dan_s_echo_dot
   mode: single
 - id: '1790188258678'
-  alias: Toilet - Count Door Cycles
-  description: Counts completed toilet door cycles and resets after 35 minutes without
-    another cycle.
+  alias: 'Toilet - Count Door Cycles'
+  description: >-
+    Count each completed door-close transition. Restart the quiet-period reset
+    timer on every close, even after the count reaches two, so later visits
+    cannot leave the counter stuck at two.
   triggers:
-  - trigger: state
-    entity_id: binary_sensor.toilet_door_contact
-    from: 'on'
-    to: 'off'
-    id: door_cycle
-  - trigger: state
-    entity_id: counter.toilet_door_cycles
-    to: '1'
-    for:
-      minutes: 35
-    id: reset_from_1
-  - trigger: state
-    entity_id: counter.toilet_door_cycles
-    to: '2'
-    for:
-      minutes: 35
-    id: reset_from_2
+    - trigger: state
+      entity_id: binary_sensor.toilet_door_contact
+      from: "on"
+      to: "off"
+      id: door_closed
+    - trigger: event
+      event_type: timer.finished
+      event_data:
+        entity_id: timer.toilet_door_cycle_reset
+      id: reset_timer_finished
+    - trigger: homeassistant
+      event: start
+      id: startup
   conditions: []
   actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id: door_cycle
-      - condition: numeric_state
-        entity_id: counter.toilet_door_cycles
-        below: 2
-      sequence:
-      - action: counter.increment
-        target:
-          entity_id: counter.toilet_door_cycles
-    - conditions:
-      - condition: trigger
-        id:
-        - reset_from_1
-        - reset_from_2
-      - condition: numeric_state
-        entity_id: counter.toilet_door_cycles
-        above: 0
-      sequence:
-      - action: counter.reset
-        target:
-          entity_id: counter.toilet_door_cycles
-  mode: single
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: door_closed
+          sequence:
+            - if:
+                - condition: numeric_state
+                  entity_id: counter.toilet_door_cycles
+                  below: 2
+              then:
+                - action: counter.increment
+                  target:
+                    entity_id: counter.toilet_door_cycles
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.toilet_door_last_closed
+              data:
+                datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+            - action: timer.start
+              target:
+                entity_id: timer.toilet_door_cycle_reset
+              data:
+                duration: "{{ (states('input_number.toilet_door_cycle_reset_minutes') | int(35)) * 60 }}"
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.toilet_door_cycle_status
+              data:
+                value: >-
+                  Door closed. Cycle count is
+                  {{ states('counter.toilet_door_cycles') }} of 2.
+                  Reset timer restarted.
+            - action: logbook.log
+              data:
+                name: Toilet - Door cycle
+                message: >-
+                  Door closed. Cycle count:
+                  {{ states('counter.toilet_door_cycles') }} of 2.
+                  Reset timer restarted for
+                  {{ states('input_number.toilet_door_cycle_reset_minutes') | int(35) }} minutes.
+                entity_id: binary_sensor.toilet_door_contact
+        - conditions:
+            - condition: trigger
+              id: reset_timer_finished
+            - condition: numeric_state
+              entity_id: counter.toilet_door_cycles
+              above: 0
+          sequence:
+            - action: counter.reset
+              target:
+                entity_id: counter.toilet_door_cycles
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.toilet_door_cycle_status
+              data:
+                value: "Cycle counter reset after the configured quiet period."
+            - action: logbook.log
+              data:
+                name: Toilet - Door cycle
+                message: >-
+                  Door-cycle counter reset after
+                  {{ states('input_number.toilet_door_cycle_reset_minutes') | int(35) }} minutes
+                  without a new door close.
+                entity_id: counter.toilet_door_cycles
+        - conditions:
+            - condition: trigger
+              id: startup
+            - condition: numeric_state
+              entity_id: counter.toilet_door_cycles
+              above: 0
+            - condition: state
+              entity_id: timer.toilet_door_cycle_reset
+              state: idle
+          sequence:
+            - action: counter.reset
+              target:
+                entity_id: counter.toilet_door_cycles
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.toilet_door_cycle_status
+              data:
+                value: >-
+                  Cycle counter reset on startup because the reset timer had
+                  already expired while Home Assistant was stopped.
+            - action: logbook.log
+              data:
+                name: Toilet - Door cycle
+                message: >-
+                  Counter cleared on startup: the reset timer had expired while
+                  Home Assistant was offline.
+                entity_id: counter.toilet_door_cycles
+  mode: queued
+  max: 10
+  max_exceeded: silent
+  trace:
+    stored_traces: 10
 - id: '1790188314257'
-  alias: Toilet - Light Off After Exit
-  description: Turns off the toilet light 10 minutes after the second completed door
-    cycle.
+  alias: 'Toilet - Light Off After Exit'
+  description: >-
+    After two completed toilet door-close events, turn the toilet switch OFF
+    only when the door stays closed, the illuminance sensor is valid and above
+    the adjustable threshold, and the switch reports ON for the full delay.
+    Verify the switch reports OFF and record the result.
   triggers:
-  - trigger: state
-    entity_id: counter.toilet_door_cycles
-    to: '2'
-  conditions:
-  - condition: numeric_state
-    entity_id: sensor.toilet_light_sensor_illuminance
-    above: 50
-  actions:
-  - delay:
-      minutes: 10
-  - condition: state
-    entity_id: binary_sensor.toilet_door_contact
-    state: 'off'
-  - condition: numeric_state
-    entity_id: sensor.toilet_light_sensor_illuminance
-    above: 50
-  - action: switch.toggle
-    target:
-      entity_id: switch.bot_3061_toilet_2
-  - action: counter.reset
-    target:
+    - trigger: template
+      id: eligible_stable
+      value_template: "{{ is_state('binary_sensor.toilet_light_off_eligible', 'on') }}"
+      for:
+        minutes: "{{ states('input_number.toilet_light_off_delay_minutes') | int(10) }}"
+    - trigger: state
       entity_id: counter.toilet_door_cycles
-  mode: single
+      to: "2"
+      id: second_close
+    - trigger: state
+      entity_id: binary_sensor.toilet_door_contact
+      to: "on"
+      id: door_reopened
+    - trigger: homeassistant
+      event: start
+      id: startup_recovery
+    - trigger: state
+      entity_id: input_button.toilet_light_off_retry
+      id: manual_retry
+  conditions: []
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: eligible_stable
+          sequence:
+            - action: script.toilet_light_off_execute
+        - conditions:
+            - condition: trigger
+              id: second_close
+          sequence:
+            - delay:
+                seconds: 1
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.toilet_light_off_eligible
+                  state: "off"
+              then:
+                - action: counter.increment
+                  target:
+                    entity_id: counter.toilet_light_off_blocked
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.toilet_light_off_last_attempt
+                  data:
+                    datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.toilet_light_off_last_result
+                  data:
+                    value: "BLOCKED / WAITING: {{ states('sensor.toilet_light_off_status') }}"
+                - action: logbook.log
+                  data:
+                    name: Toilet - Light off blocked
+                    message: >-
+                      Second door close detected, but the safety pre-check was
+                      not satisfied: {{ states('sensor.toilet_light_off_status') }}.
+                    entity_id: binary_sensor.toilet_light_off_eligible
+        - conditions:
+            - condition: trigger
+              id: door_reopened
+            - condition: numeric_state
+              entity_id: counter.toilet_door_cycles
+              above: 1
+          sequence:
+            - action: counter.increment
+              target:
+                entity_id: counter.toilet_light_off_cancelled
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.toilet_light_off_last_result
+              data:
+                value: "CANCELLED: Toilet door reopened; the stable-closed delay has been reset."
+            - action: logbook.log
+              data:
+                name: Toilet - Light off cancelled
+                message: >-
+                  Door reopened during the pending switch-off window.
+                  The stable-closed delay is cancelled and will start again
+                  only after the door closes.
+                entity_id: binary_sensor.toilet_door_contact
+        - conditions:
+            - condition: trigger
+              id: startup_recovery
+          sequence:
+            - delay:
+                minutes: "{{ states('input_number.toilet_light_off_delay_minutes') | int(10) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.toilet_light_off_eligible
+                  state: "on"
+              then:
+                - action: script.toilet_light_off_execute
+              else:
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.toilet_light_off_last_result
+                  data:
+                    value: "STARTUP RECOVERY SKIPPED: {{ states('sensor.toilet_light_off_status') }}"
+                - action: logbook.log
+                  data:
+                    name: Toilet - Startup recovery
+                    message: >-
+                      No switch-off on startup recovery because the current
+                      safety checks were not satisfied:
+                      {{ states('sensor.toilet_light_off_status') }}.
+                    entity_id: binary_sensor.toilet_light_off_eligible
+        - conditions:
+            - condition: trigger
+              id: manual_retry
+          sequence:
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.toilet_light_off_eligible
+                  state: "on"
+              then:
+                - action: script.toilet_light_off_execute
+              else:
+                - action: counter.increment
+                  target:
+                    entity_id: counter.toilet_light_off_blocked
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.toilet_light_off_last_result
+                  data:
+                    value: "MANUAL RETRY BLOCKED: {{ states('sensor.toilet_light_off_status') }}"
+                - action: logbook.log
+                  data:
+                    name: Toilet - Manual retry blocked
+                    message: >-
+                      Manual retry ignored because the safety checks were not
+                      satisfied: {{ states('sensor.toilet_light_off_status') }}.
+                    entity_id: binary_sensor.toilet_light_off_eligible
+  mode: restart
+  max_exceeded: silent
+  trace:
+    stored_traces: 10
 - id: '1791459697971'
   alias: Eva Alexa Quiet Lock
   description: Prevent 2e Echo from playing during Eva final school departure period
@@ -4556,3 +4742,58 @@
           title: "\U0001F3E0 Home reminder"
           message: Dan has been home for more than one hour.
   mode: queued
+- id: toilet_controls_initialize_20261204
+  alias: 'Toilet - Initialize Tuning Controls'
+  description: >-
+    Set safe first-install defaults once. Values then restore across restarts
+    because the input_number helpers have no forced initial values.
+  triggers:
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - condition: state
+      entity_id: input_boolean.toilet_controls_initialized
+      state: "off"
+  actions:
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.toilet_door_cycle_reset_minutes
+      data:
+        value: 35
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.toilet_light_off_delay_minutes
+      data:
+        value: 10
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.toilet_light_off_lux_threshold
+      data:
+        value: 50
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.toilet_light_off_verify_seconds
+      data:
+        value: 10
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.toilet_light_off_dry_run
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.toilet_controls_initialized
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.toilet_light_off_last_result
+      data:
+        value: "INITIALIZED: default tuning loaded; dry-run is ON for safe testing."
+    - action: logbook.log
+      data:
+        name: Toilet - Controls initialized
+        message: >-
+          Initial tuning loaded: 35-minute door-cycle reset, 10-minute
+          switch-off delay, 50 lx threshold, 10-second switch confirmation.
+          Dry-run enabled.
+        entity_id: input_boolean.toilet_light_off_dry_run
+  mode: single
+  trace:
+    stored_traces: 5
