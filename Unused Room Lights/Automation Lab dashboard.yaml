@@ -311,6 +311,10 @@ views:
           - entity: automation.toilet_light_off_after_exit
             name: Light off after exit
 
+      - type: markdown
+        content: |
+          **Current settings:** Each numeric box below displays the value currently used by the automation. Enter a new value directly or use the increment/decrement controls. Changes take effect without editing the automation.
+
       - type: entities
         title: Adjustable inputs
         show_header_toggle: false
