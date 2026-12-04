@@ -4210,7 +4210,7 @@
       to: "on"
       id: dining
     - trigger: state
-      entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+      entity_id: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
       to: "on"
       id: hallway_eva
     - trigger: state
@@ -4321,13 +4321,13 @@
             - condition: trigger
               id: hallway_eva
             - condition: state
-              entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+              entity_id: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
               state: "on"
           sequence:
             - action: script.unused_room_lights_handle
               data:
                 room_name: Hallway and Eva evening light
-                ready_entity: binary_sensor.unused_room_lights_hallway_eva_ready
+                ready_entity: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
                 target_lights:
                   - light.eva_light
                   - light.hal_lights_all
@@ -4433,13 +4433,13 @@
                     timeout_minutes: "{{ states('input_number.unused_room_lights_dining_minutes') | int(15) }}"
             - if:
                 - condition: state
-                  entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+                  entity_id: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
                   state: "on"
               then:
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Hallway and Eva evening light
-                    ready_entity: binary_sensor.unused_room_lights_hallway_eva_ready
+                    ready_entity: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
                     target_lights:
                       - light.eva_light
                       - light.hal_lights_all
