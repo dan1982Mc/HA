@@ -74,7 +74,9 @@ The following dependencies are intentionally external to this package and must a
 - `sensor.toilet_light_sensor_illuminance`: physical illuminance sensor.
 - `switch.bot_3061_toilet_2`: physical toilet light switch.
 
-The toilet diagnostics dashboard no longer references an initializer automation: dry-run is created ON by the package's `initial: true` setting.
+The package defines `input_boolean.toilet_controls_initialized`, which is the persistent one-time initialization marker used by the `Toilet - Initialize Tuning Controls` automation. That automation loads 35-minute door-cycle reset, 10-minute stable-closed delay, 50 lx threshold and 10-second switch confirmation defaults only once, then enables dry-run and marks initialization complete. It retries once per minute as well as on Home Assistant startup, so it can also run after a YAML quick reload. Do not set an `initial:` value on the marker: its restored ON state prevents defaults from overwriting future adjustments.
+
+The four Toilet numeric helpers use box mode in the dashboard so their currently stored values are visible and editable. The displayed values are the active settings used by the automation.
 
 ### Hallway and Eva template entity IDs
 
