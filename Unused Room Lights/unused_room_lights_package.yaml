@@ -33,6 +33,10 @@ input_boolean:
   toilet_light_off_dry_run:
     name: Toilet - Light-off dry run
     icon: mdi:flask-outline
+  toilet_controls_initialized:
+    name: Toilet - Controls initialized
+    icon: mdi:check-circle-outline
+    # No initial value: restore ON after successful first-time initialization.
 
 input_number:
   unused_room_lights_kitchen_minutes:
@@ -112,7 +116,7 @@ input_number:
     min: 5
     max: 120
     step: 1
-    mode: slider
+    mode: box
     unit_of_measurement: min
     icon: mdi:timer-outline
   toilet_light_off_delay_minutes:
@@ -120,7 +124,7 @@ input_number:
     min: 1
     max: 30
     step: 1
-    mode: slider
+    mode: box
     unit_of_measurement: min
     icon: mdi:timer-outline
   toilet_light_off_lux_threshold:
@@ -128,7 +132,7 @@ input_number:
     min: 1
     max: 1000
     step: 5
-    mode: slider
+    mode: box
     unit_of_measurement: lx
     icon: mdi:brightness-6
   toilet_light_off_verify_seconds:
@@ -136,7 +140,7 @@ input_number:
     min: 5
     max: 30
     step: 1
-    mode: slider
+    mode: box
     unit_of_measurement: s
     icon: mdi:timer-check-outline
 
