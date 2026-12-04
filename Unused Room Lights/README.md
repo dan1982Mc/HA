@@ -46,8 +46,10 @@ This folder contains a development package and a separate YAML dashboard for the
 - Dry-run: ON by default
 - Dry-run writes a Logbook entry describing what would be switched off; it does not switch the lights off.
 - Turn Dry-run OFF only after verifying the room sensor assignments and timeout behaviour.
-- The initial timeout values are preserved from the previous automation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
-- Each timeout can be adjusted from 1 to 60 minutes. Timeout values restore from their last saved states across Home Assistant restarts. On first installation, set the sliders to the recommended values listed above. The readiness/countdown template sensors recalculate on helper changes and refresh at least once per minute.
+- The one-time initializer sets the original timeout values on first installation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
+- Each timeout can be adjusted from 1 to 60 minutes. The dashboard sliders are the single source of truth used by both the countdown/readiness sensors and the master automation.
+- The initializer runs after Home Assistant startup or within one minute after a YAML quick reload. It records completion in `input_boolean.unused_room_lights_timeouts_initialized`. This helper has no fixed initial value, so it restores its state across restarts. Once ON, the initializer will not overwrite manually adjusted timeout values.
+- The input_number helpers have no fixed `initial:` values, so Home Assistant can restore the last saved slider values. The readiness/countdown template sensors recalculate on helper changes and refresh at least once per minute.
 - Unknown/unavailable assigned sensors prevent a zone from becoming ready.
 
 ## Preserved assumptions to review
