@@ -136,7 +136,7 @@ input_number:
     unit_of_measurement: lx
     icon: mdi:brightness-6
   toilet_light_off_verify_seconds:
-    name: Toilet - Switch confirmation timeout
+    name: Toilet - Sensor confirmation timeout
     min: 5
     max: 30
     step: 1
@@ -886,7 +886,6 @@ template:
             and is_state('binary_sensor.toilet_door_contact', 'off')
             and lux is not none
             and lux > (states('input_number.toilet_light_off_lux_threshold') | float(50))
-            and is_state('switch.bot_3061_toilet_2', 'on')
           }}
 
   - sensor:
@@ -899,16 +898,13 @@ template:
           {% set door = states('binary_sensor.toilet_door_contact') %}
           {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
           {% set threshold = states('input_number.toilet_light_off_lux_threshold') | float(50) %}
-          {% set target = states('switch.bot_3061_toilet_2') %}
           {% if cycles < 0 %}Door-cycle counter unavailable
           {% elif door in ['unknown', 'unavailable'] %}BLOCKED: door contact unavailable
           {% elif cycles < 2 %}Waiting for two completed door closes ({{ cycles }}/2)
           {% elif door != 'off' %}PAUSED: toilet door is open
-          {% elif target in ['unknown', 'unavailable'] %}BLOCKED: toilet switch unavailable
-          {% elif target != 'on' %}No action: toilet switch already OFF
           {% elif lux is none %}BLOCKED: illuminance sensor unavailable
           {% elif lux <= threshold %}Waiting: illuminance {{ lux | round(0) }} lx is not above {{ threshold | round(0) }} lx
-          {% else %}Eligible: keep all safety checks true for {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes
+          {% else %}Eligible: keep the door closed and illuminance above {{ threshold | round(0) }} lx for {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes
           {% endif %}
 
 script:
@@ -1079,8 +1075,8 @@ script:
               entity_id: "{{ target_lights[0] }}"
 
   toilet_light_off_execute:
-    alias: Toilet - Turn light off and verify
-    description: Performs a guarded dry-run or switch.toggle action, then confirms the switch is OFF.
+    alias: Toilet - Toggle light and verify by sensors
+    description: Performs a guarded dry-run or switch.toggle action, then confirms the door is closed and illuminance has fallen to or below the configured threshold.
     mode: single
     sequence:
       - condition: state
@@ -1110,8 +1106,8 @@ script:
             data:
               name: Toilet - Dry run
               message: >-
-                Would toggle the toilet switch OFF. Door closed, two door cycles
-                counted, illuminance above threshold and switch currently ON.
+                Would toggle the toilet switch. Door closed, two door cycles
+                counted and illuminance above the configured threshold.
               entity_id: switch.bot_3061_toilet_2
           - action: counter.reset
             target:
@@ -1120,25 +1116,29 @@ script:
             target:
               entity_id: timer.toilet_door_cycle_reset
         else:
-          # Recheck immediately before the toggle so a changed/unavailable
-          # safety condition cannot accidentally turn an already-OFF switch ON.
+          # Recheck the sensor-based eligibility immediately before toggling.
+          # The switch state is deliberately not used as an input or confirmation.
           - condition: state
             entity_id: binary_sensor.toilet_light_off_eligible
-            state: "on"
-          - condition: state
-            entity_id: switch.bot_3061_toilet_2
             state: "on"
           - action: switch.toggle
             target:
               entity_id: switch.bot_3061_toilet_2
             continue_on_error: true
-          - wait_template: "{{ is_state('switch.bot_3061_toilet_2', 'off') }}"
+          - wait_template: >-
+              {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
+              {{ is_state('binary_sensor.toilet_door_contact', 'off')
+                 and lux is not none
+                 and lux <= (states('input_number.toilet_light_off_lux_threshold') | float(50)) }}
             timeout: "{{ '00:00:%02d' | format(states('input_number.toilet_light_off_verify_seconds') | int(10)) }}"
             continue_on_timeout: true
           - if:
-              - condition: state
-                entity_id: switch.bot_3061_toilet_2
-                state: "off"
+              - condition: template
+                value_template: >-
+                  {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
+                  {{ is_state('binary_sensor.toilet_door_contact', 'off')
+                     and lux is not none
+                     and lux <= (states('input_number.toilet_light_off_lux_threshold') | float(50)) }}
             then:
               - action: counter.increment
                 target:
@@ -1148,13 +1148,15 @@ script:
                   entity_id: input_text.toilet_light_off_last_result
                 data:
                   value: >-
-                    SUCCESS: toilet switch confirmed OFF within
+                    SUCCESS: door remained closed and illuminance fell to
+                    {{ states('input_number.toilet_light_off_lux_threshold') | int(50) }} lx or below within
                     {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
               - action: logbook.log
                 data:
                   name: Toilet - Light off success
                   message: >-
-                    Toilet switch confirmed OFF after the stable-closed delay.
+                    Door remained closed and illuminance fell to or below the
+                    configured threshold after the stable-closed delay.
                     Delay: {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes.
                   entity_id: switch.bot_3061_toilet_2
               - action: counter.reset
@@ -1172,16 +1174,18 @@ script:
                   entity_id: input_text.toilet_light_off_last_result
                 data:
                   value: >-
-                    FAILURE: switch did not confirm OFF within
+                    FAILURE: sensor confirmation not reached within
                     {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
-                    Current switch state: {{ states('switch.bot_3061_toilet_2') }}.
+                    Door: {{ states('binary_sensor.toilet_door_contact') }};
+                    illuminance: {{ states('sensor.toilet_light_sensor_illuminance') }} lx.
               - action: logbook.log
                 data:
                   name: Toilet - Light off failure
                   message: >-
-                    switch.toggle was requested, but the switch did not
-                    confirm OFF within {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
-                    State: {{ states('switch.bot_3061_toilet_2') }}.
+                    switch.toggle was requested, but the sensor confirmation
+                    was not reached within {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
+                    Door: {{ states('binary_sensor.toilet_door_contact') }};
+                    illuminance: {{ states('sensor.toilet_light_sensor_illuminance') }} lx.
                   entity_id: switch.bot_3061_toilet_2
 
 
