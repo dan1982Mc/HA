@@ -554,9 +554,12 @@ script:
                 after {{ timeout_minutes | int }} minutes without activity.
               entity_id: "{{ target_lights[0] }}"
         else:
-          - action: light.turn_off
-            data:
-              entity_id: "{{ target_lights }}"
+          - repeat:
+              for_each: "{{ target_lights }}"
+              sequence:
+                - action: light.turn_off
+                  target:
+                    entity_id: "{{ repeat.item }}"
           - action: logbook.log
             data:
               name: Unused Room Lights
