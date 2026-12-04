@@ -130,7 +130,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_kitchen_minutes') | float(15) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_kitchen_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Small bedroom Ready
         unique_id: unused_room_lights_small_bedroom_ready
@@ -152,7 +152,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_small_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_small_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Bathroom Ready
         unique_id: unused_room_lights_bathroom_ready
@@ -174,7 +174,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_bathroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_bathroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Big bedroom Ready
         unique_id: unused_room_lights_big_bedroom_ready
@@ -196,7 +196,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_big_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_big_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Dining Ready
         unique_id: unused_room_lights_dining_ready
@@ -218,7 +218,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_dining_minutes') | float(15) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_dining_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Hallway Hallway Eva Ready
         unique_id: unused_room_lights_hallway_eva_ready
@@ -240,7 +240,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_hallway_eva_minutes') | float(3) * 60) and (now().hour >= 23 or now().hour < 20) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_hallway_eva_minutes') | float(3) * 60) and (now().hour >= 23 or now().hour < 20) }}
 
       - name: Unused Room Lights Living area Ready
         unique_id: unused_room_lights_living_area_ready
@@ -262,7 +262,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_living_area_minutes') | float(30) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_living_area_minutes') | float(30) * 60) }}
 
       - name: Unused Room Lights Eva bedroom Ready
         unique_id: unused_room_lights_eva_bedroom_ready
@@ -284,7 +284,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {{ ns.clear and ns.light_on and elapsed >= (states('unused_room_lights_eva_bedroom_minutes') | float(20) * 60) }}
+          {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_eva_bedroom_minutes') | float(20) * 60) }}
   - sensor:
       - name: Unused Room Lights Kitchen Status
         unique_id: unused_room_lights_kitchen_status
@@ -306,7 +306,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_kitchen_minutes') | float(15) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_kitchen_minutes') | float(15) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
@@ -335,7 +335,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_small_bedroom_minutes') | float(20) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_small_bedroom_minutes') | float(20) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
@@ -364,7 +364,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_bathroom_minutes') | float(20) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_bathroom_minutes') | float(20) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
@@ -393,7 +393,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_big_bedroom_minutes') | float(20) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_big_bedroom_minutes') | float(20) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
@@ -422,7 +422,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_dining_minutes') | float(15) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_dining_minutes') | float(15) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Door/contact active
@@ -451,7 +451,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_hallway_eva_minutes') | float(3) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_hallway_eva_minutes') | float(3) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion active
@@ -481,7 +481,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_living_area_minutes') | float(30) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_living_area_minutes') | float(30) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
@@ -510,7 +510,7 @@ template:
             {% endif %}
           {% endfor %}
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
-          {% set remaining = states('unused_room_lights_eva_bedroom_minutes') | float(20) - (elapsed / 60) %}
+          {% set remaining = states('input_number.unused_room_lights_eva_bedroom_minutes') | float(20) - (elapsed / 60) %}
           {% if ns.unavailable %}Sensor unavailable
           {% elif not ns.light_on %}Lights off
           {% elif not ns.clear %}Motion/contact active
