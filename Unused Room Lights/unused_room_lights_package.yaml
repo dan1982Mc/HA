@@ -216,6 +216,7 @@ template:
   - binary_sensor:
       - name: Unused Room Lights Kitchen Ready
         unique_id: unused_room_lights_kitchen_ready
+        default_entity_id: binary_sensor.unused_room_lights_kitchen_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.kitchen_motion_sensor", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -238,6 +239,7 @@ template:
 
       - name: Unused Room Lights Small bedroom Ready
         unique_id: unused_room_lights_small_bedroom_ready
+        default_entity_id: binary_sensor.unused_room_lights_small_bedroom_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.small_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -260,6 +262,7 @@ template:
 
       - name: Unused Room Lights Bathroom Ready
         unique_id: unused_room_lights_bathroom_ready
+        default_entity_id: binary_sensor.unused_room_lights_bathroom_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.bathroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -282,6 +285,7 @@ template:
 
       - name: Unused Room Lights Big bedroom Ready
         unique_id: unused_room_lights_big_bedroom_ready
+        default_entity_id: binary_sensor.unused_room_lights_big_bedroom_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.big_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -304,6 +308,7 @@ template:
 
       - name: Unused Room Lights Dining Ready
         unique_id: unused_room_lights_dining_ready
+        default_entity_id: binary_sensor.unused_room_lights_dining_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.contactsensor_front_door"] %}
@@ -324,8 +329,9 @@ template:
           {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
           {{ ns.clear and ns.light_on and elapsed >= (states('input_number.unused_room_lights_dining_minutes') | float(15) * 60) }}
 
-      - name: Unused Room Lights Hallway Hallway Eva Ready
+      - name: Unused Room Lights Hallway Eva Ready
         unique_id: unused_room_lights_hallway_eva_ready
+        default_entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_plinth", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -348,6 +354,7 @@ template:
 
       - name: Unused Room Lights Living area Ready
         unique_id: unused_room_lights_living_area_ready
+        default_entity_id: binary_sensor.unused_room_lights_living_area_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.sensor_motion_bedroom_1_motion", "binary_sensor.motionsensor_kitchen_switchbot_plinth"] %}
@@ -370,6 +377,7 @@ template:
 
       - name: Unused Room Lights Eva bedroom Ready
         unique_id: unused_room_lights_eva_bedroom_ready
+        default_entity_id: binary_sensor.unused_room_lights_eva_bedroom_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_front_door", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -392,6 +400,7 @@ template:
   - sensor:
       - name: Unused Room Lights Kitchen Status
         unique_id: unused_room_lights_kitchen_status
+        default_entity_id: sensor.unused_room_lights_kitchen_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.kitchen_motion_sensor", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -421,6 +430,7 @@ template:
 
       - name: Unused Room Lights Small bedroom Status
         unique_id: unused_room_lights_small_bedroom_status
+        default_entity_id: sensor.unused_room_lights_small_bedroom_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.small_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -450,6 +460,7 @@ template:
 
       - name: Unused Room Lights Bathroom Status
         unique_id: unused_room_lights_bathroom_status
+        default_entity_id: sensor.unused_room_lights_bathroom_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.bathroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -479,6 +490,7 @@ template:
 
       - name: Unused Room Lights Big bedroom Status
         unique_id: unused_room_lights_big_bedroom_status
+        default_entity_id: sensor.unused_room_lights_big_bedroom_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.big_bedroom_motion_occupancy", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -508,6 +520,7 @@ template:
 
       - name: Unused Room Lights Dining Status
         unique_id: unused_room_lights_dining_status
+        default_entity_id: sensor.unused_room_lights_dining_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.contactsensor_front_door"] %}
@@ -535,8 +548,9 @@ template:
           {% else %}{{ remaining | round(0) | int }} min remaining
           {% endif %}
 
-      - name: Unused Room Lights Hallway Hallway Eva Status
+      - name: Unused Room Lights Hallway Eva Status
         unique_id: unused_room_lights_hallway_eva_status
+        default_entity_id: sensor.unused_room_lights_hallway_eva_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_plinth", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -567,6 +581,7 @@ template:
 
       - name: Unused Room Lights Living area Status
         unique_id: unused_room_lights_living_area_status
+        default_entity_id: sensor.unused_room_lights_living_area_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.sensor_motion_bedroom_1_motion", "binary_sensor.motionsensor_kitchen_switchbot_plinth"] %}
@@ -596,6 +611,7 @@ template:
 
       - name: Unused Room Lights Eva bedroom Status
         unique_id: unused_room_lights_eva_bedroom_status
+        default_entity_id: sensor.unused_room_lights_eva_bedroom_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_front_door", "binary_sensor.motionsensor_hal_switchbot_plinth"] %}
@@ -626,6 +642,7 @@ template:
   - binary_sensor:
       - name: Toilet Light Off Eligible
         unique_id: toilet_light_off_eligible
+        default_entity_id: binary_sensor.toilet_light_off_eligible
         icon: mdi:toilet
         state: >-
           {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
@@ -640,6 +657,7 @@ template:
   - sensor:
       - name: Toilet Light Off Status
         unique_id: toilet_light_off_status
+        default_entity_id: sensor.toilet_light_off_status
         icon: mdi:clipboard-pulse-outline
         state: >-
           {% set cycles = states('counter.toilet_door_cycles') | int(-1) %}
