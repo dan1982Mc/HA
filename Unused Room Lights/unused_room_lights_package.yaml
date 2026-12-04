@@ -25,6 +25,11 @@ input_boolean:
     name: Unused Room Lights - Dry run
     icon: mdi:flask-outline
     initial: true
+  unused_room_lights_timeouts_initialized:
+    name: Unused Room Lights - Timeout defaults initialized
+    icon: mdi:check-circle-outline
+    # No initial value: this helper must restore ON across HA restarts.
+    # It prevents the one-time defaults from overwriting adjusted sliders.
   toilet_light_off_dry_run:
     name: Toilet - Light-off dry run
     icon: mdi:flask-outline
@@ -868,3 +873,81 @@ script:
                     confirm OFF within {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
                     State: {{ states('switch.bot_3061_toilet_2') }}.
                   entity_id: switch.bot_3061_toilet_2
+
+
+# One-time initialization of room timeout helpers.
+# The minute trigger also handles a package quick-reload without requiring
+# an immediate full Home Assistant restart. The marker helper restores ON
+# across restarts, so manually adjusted timeout values are preserved.
+automation:
+  - id: unused_room_lights_initialize_timeouts
+    alias: Unused Room Lights - Initialize timeout defaults
+    description: >-
+      Set the original room timeout values once when this package is first
+      installed. Later restarts preserve the values chosen in the dashboard.
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ not is_state('input_boolean.unused_room_lights_timeouts_initialized', 'on') }}
+      - condition: template
+        value_template: >-
+          {{ states('input_boolean.unused_room_lights_timeouts_initialized') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_kitchen_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_small_bedroom_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_bathroom_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_big_bedroom_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_dining_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_hallway_eva_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_living_area_minutes') not in ['unknown', 'unavailable']
+             and states('input_number.unused_room_lights_eva_bedroom_minutes') not in ['unknown', 'unavailable'] }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_kitchen_minutes
+        data:
+          value: 15
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_small_bedroom_minutes
+        data:
+          value: 20
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_bathroom_minutes
+        data:
+          value: 20
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_big_bedroom_minutes
+        data:
+          value: 20
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_dining_minutes
+        data:
+          value: 15
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_hallway_eva_minutes
+        data:
+          value: 3
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_living_area_minutes
+        data:
+          value: 30
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.unused_room_lights_eva_bedroom_minutes
+        data:
+          value: 20
+      # Mark complete only after all eight values have been written.
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.unused_room_lights_timeouts_initialized
+    mode: single
