@@ -222,34 +222,107 @@ views:
         content: |
           # Automation diagnostics
 
-          Each room card shows the **specific reason** it is not ready, the readiness result, its activity inputs and target lights.
+          This page is for **investigating exceptions and checking outcomes**, not operating the rooms. The first page remains the place for everyday room status and timeout controls.
 
-          A room becomes ready only when all assigned inputs are OFF, at least one target light is ON, all required entities are available, and the configured inactivity timeout has elapsed. Hallway/Eva is additionally paused from 20:00 to 23:00.
+          The exception table below only lists rooms where at least one target light is ON or unavailable and the room is not ready. Its reason comes directly from that room's status sensor: active inputs are named, unavailable entities are identified, and remaining time or the 20:00–23:00 Hallway/Eva pause is shown. Rooms with all target lights OFF are omitted because no switch-off is needed.
 
-          Every eligible handler execution is recorded as **DRY RUN**, **BLOCKED**, **SUCCESS** (all target lights confirmed OFF), or **FAILURE** (one or more lights did not confirm OFF within 10 seconds). The action log is below.
+          The action audit shows the latest recorded attempt and persistent totals. The history graph shows when each room became eligible; the Logbook records DRY RUN, BLOCKED, SUCCESS and FAILURE events alongside target-light state changes.
+
+      - type: markdown
+        title: Automation state
+        entity_id:
+          - input_boolean.unused_room_lights_enabled
+          - input_boolean.unused_room_lights_dry_run
+          - automation.unused_room_lights_master
+        content: |
+          **Master permission:** {{ states('input_boolean.unused_room_lights_enabled') | upper }}  
+          **Automation:** {{ states('automation.unused_room_lights_master') | upper }}  
+          **Execution mode:** {% if is_state('input_boolean.unused_room_lights_dry_run', 'on') %}DRY RUN — log only; no light command is sent{% else %}LIVE — physical switch-off commands enabled{% endif %}
+
+      - type: markdown
+        title: Current room exceptions
+        entity_id:
+          - binary_sensor.unused_room_lights_kitchen_ready
+          - binary_sensor.unused_room_lights_small_bedroom_ready
+          - binary_sensor.unused_room_lights_bathroom_ready
+          - binary_sensor.unused_room_lights_big_bedroom_ready
+          - binary_sensor.unused_room_lights_dining_ready
+          - binary_sensor.unused_room_lights_hallway_hallway_eva_ready
+          - binary_sensor.unused_room_lights_living_area_ready
+          - binary_sensor.unused_room_lights_eva_bedroom_ready
+          - sensor.unused_room_lights_kitchen_status
+          - sensor.unused_room_lights_small_bedroom_status
+          - sensor.unused_room_lights_bathroom_status
+          - sensor.unused_room_lights_big_bedroom_status
+          - sensor.unused_room_lights_dining_status
+          - sensor.unused_room_lights_hallway_hallway_eva_status
+          - sensor.unused_room_lights_living_area_status
+          - sensor.unused_room_lights_eva_bedroom_status
+          - light.kitchen_lights_all
+          - light.small_bed_lights_all
+          - light.bathroom_lights_all
+          - light.big_bedroom_light
+          - light.dining_lights_all
+          - light.eva_light
+          - light.hal_lights_all
+          - light.light_living_led_strip
+          - light.yeelink_mono6_e86b_switch_status
+          - light.yeelink_mono6_2ed7_light
+          - light.eva_bedroom_light
+        content: |
+          {% set rooms = [
+            {'name': 'Kitchen', 'ready': 'binary_sensor.unused_room_lights_kitchen_ready', 'status': 'sensor.unused_room_lights_kitchen_status', 'lights': [('Kitchen lights', 'light.kitchen_lights_all')]},
+            {'name': 'Small bedroom', 'ready': 'binary_sensor.unused_room_lights_small_bedroom_ready', 'status': 'sensor.unused_room_lights_small_bedroom_status', 'lights': [('Small bedroom lights', 'light.small_bed_lights_all')]},
+            {'name': 'Bathroom', 'ready': 'binary_sensor.unused_room_lights_bathroom_ready', 'status': 'sensor.unused_room_lights_bathroom_status', 'lights': [('Bathroom lights', 'light.bathroom_lights_all')]},
+            {'name': 'Big bedroom', 'ready': 'binary_sensor.unused_room_lights_big_bedroom_ready', 'status': 'sensor.unused_room_lights_big_bedroom_status', 'lights': [('Big bedroom light', 'light.big_bedroom_light')]},
+            {'name': 'Dining', 'ready': 'binary_sensor.unused_room_lights_dining_ready', 'status': 'sensor.unused_room_lights_dining_status', 'lights': [('Dining lights', 'light.dining_lights_all')]},
+            {'name': 'Hallway and Eva evening light', 'ready': 'binary_sensor.unused_room_lights_hallway_hallway_eva_ready', 'status': 'sensor.unused_room_lights_hallway_hallway_eva_status', 'lights': [('Eva light', 'light.eva_light'), ('Hallway lights', 'light.hal_lights_all')]},
+            {'name': 'Living area', 'ready': 'binary_sensor.unused_room_lights_living_area_ready', 'status': 'sensor.unused_room_lights_living_area_status', 'lights': [('Living LED strip', 'light.light_living_led_strip'), ('Yeelight 1', 'light.yeelink_mono6_e86b_switch_status'), ('Yeelight 2', 'light.yeelink_mono6_2ed7_light')]},
+            {'name': 'Eva bedroom', 'ready': 'binary_sensor.unused_room_lights_eva_bedroom_ready', 'status': 'sensor.unused_room_lights_eva_bedroom_status', 'lights': [('Eva bedroom light', 'light.eva_bedroom_light')]}
+          ] %}
+          {% set ns = namespace(rows=[]) %}
+          {% for room in rooms %}
+            {% set targets = namespace(states=[], needs_attention=false) %}
+            {% for target in room.lights %}
+              {% set light_state = states(target[1]) %}
+              {% set targets.states = targets.states + [target[0] ~ ': ' ~ (light_state | upper)] %}
+              {% if light_state in ['on', 'unknown', 'unavailable'] %}
+                {% set targets.needs_attention = true %}
+              {% endif %}
+            {% endfor %}
+            {% set ready_state = states(room.ready) %}
+            {% set reason = states(room.status) %}
+            {% if ready_state != 'on' and targets.needs_attention %}
+              {% if ready_state in ['unknown', 'unavailable'] %}
+                {% set reason = 'Readiness sensor ' ~ ready_state ~ '; ' ~ reason %}
+              {% elif reason in ['unknown', 'unavailable'] %}
+                {% set reason = 'Status sensor ' ~ reason %}
+              {% endif %}
+              {% set row = '| **' ~ room.name ~ '** | ' ~ reason ~ ' | ' ~ (targets.states | join('; ')) ~ ' |' %}
+              {% set ns.rows = ns.rows + [row] %}
+            {% endif %}
+          {% endfor %}
+          {% if ns.rows %}
+          | Room | Exact blocking reason | State of every target light |
+          |---|---|---|
+          {{ ns.rows | join('\n') }}
+          {% else %}
+          **No active room exceptions.** No room with a lit or unavailable target is currently blocked from switch-off.
+          {% endif %}
 
       - type: entities
-        title: System controls
+        title: Action audit — latest attempt and cumulative results
         show_header_toggle: false
         state_color: true
         entities:
-          - entity: input_boolean.unused_room_lights_enabled
-            name: Master enable
-          - entity: automation.unused_room_lights_master
-            name: Master automation
-          - entity: input_boolean.unused_room_lights_dry_run
-            name: Dry-run (ON = no physical switch command)
-
-      - type: entities
-        title: Latest action and cumulative results
-        show_header_toggle: false
-        entities:
           - entity: input_datetime.unused_room_lights_last_action
-            name: Last action time
+            name: Last attempt time
           - entity: input_text.unused_room_lights_last_action_room
-            name: Room
+            name: Room attempted
           - entity: input_text.unused_room_lights_last_action_result
-            name: Last outcome
+            name: Last outcome / confirmation
+          - type: section
+            label: Persistent totals
           - entity: counter.unused_room_lights_action_success
             name: Confirmed switch-offs
           - entity: counter.unused_room_lights_action_failed
@@ -259,139 +332,8 @@ views:
           - entity: counter.unused_room_lights_action_blocked
             name: Blocked attempts
 
-      - type: grid
-        columns: 2
-        square: false
-        cards:
-          - type: entities
-            title: Kitchen
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_kitchen_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_kitchen_ready
-                name: Ready to switch off
-              - entity: binary_sensor.kitchen_motion_sensor
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Activity input 2
-              - entity: light.kitchen_lights_all
-                name: Target light 1
-          - type: entities
-            title: Small bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_small_bedroom_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_small_bedroom_ready
-                name: Ready to switch off
-              - entity: binary_sensor.small_bedroom_motion_occupancy
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Activity input 2
-              - entity: light.small_bed_lights_all
-                name: Target light 1
-          - type: entities
-            title: Bathroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_bathroom_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_bathroom_ready
-                name: Ready to switch off
-              - entity: binary_sensor.bathroom_motion_occupancy
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Activity input 2
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Activity input 3
-              - entity: light.bathroom_lights_all
-                name: Target light 1
-          - type: entities
-            title: Big bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_big_bedroom_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_big_bedroom_ready
-                name: Ready to switch off
-              - entity: binary_sensor.big_bedroom_motion_occupancy
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Activity input 2
-              - entity: light.big_bedroom_light
-                name: Target light 1
-          - type: entities
-            title: Dining
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_dining_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_dining_ready
-                name: Ready to switch off
-              - entity: binary_sensor.contactsensor_front_door
-                name: Activity input 1
-              - entity: light.dining_lights_all
-                name: Target light 1
-          - type: entities
-            title: Hallway and Eva evening light
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_hallway_hallway_eva_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
-                name: Ready to switch off
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_kitchen_exhaust
-                name: Activity input 2
-              - entity: light.eva_light
-                name: Target light 1
-              - entity: light.hal_lights_all
-                name: Target light 2
-          - type: entities
-            title: Living area
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_living_area_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_living_area_ready
-                name: Ready to switch off
-              - entity: binary_sensor.sensor_motion_bedroom_1_motion
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_kitchen_switchbot_plinth
-                name: Activity input 2
-              - entity: light.light_living_led_strip
-                name: Target light 1
-              - entity: light.yeelink_mono6_e86b_switch_status
-                name: Target light 2
-              - entity: light.yeelink_mono6_2ed7_light
-                name: Target light 3
-          - type: entities
-            title: Eva bedroom
-            show_header_toggle: false
-            state_color: true
-            entities:
-              - entity: sensor.unused_room_lights_eva_bedroom_status
-                name: Reason / countdown
-              - entity: binary_sensor.unused_room_lights_eva_bedroom_ready
-                name: Ready to switch off
-              - entity: binary_sensor.motionsensor_hal_switchbot_front_door
-                name: Activity input 1
-              - entity: binary_sensor.motionsensor_hal_switchbot_plinth
-                name: Activity input 2
-              - entity: light.eva_bedroom_light
-                name: Target light 1
-
       - type: history-graph
-        title: Room readiness history (last 12 hours)
+        title: Readiness history — last 12 hours
         hours_to_show: 12
         refresh_interval: 30
         entities:
@@ -413,10 +355,14 @@ views:
             name: Eva bedroom
 
       - type: logbook
-        title: Attempt history and light state changes (last 7 days)
+        title: Attempt audit and target-light changes — last 7 days
         hours_to_show: 168
         entities:
           - automation.unused_room_lights_master
+          - script.unused_room_lights_handle
+          - input_datetime.unused_room_lights_last_action
+          - input_text.unused_room_lights_last_action_room
+          - input_text.unused_room_lights_last_action_result
           - light.kitchen_lights_all
           - light.small_bed_lights_all
           - light.bathroom_lights_all
@@ -428,7 +374,6 @@ views:
           - light.yeelink_mono6_e86b_switch_status
           - light.yeelink_mono6_2ed7_light
           - light.eva_bedroom_light
-
   - title: Toilet diagnostics
     type: masonry
     path: toilet-diagnostics
