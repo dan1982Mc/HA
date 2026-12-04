@@ -3997,158 +3997,270 @@
   mode: restart
 - id: '1791468031017'
   alias: Unused Room Lights - Master
-  description: Turn off room lights when all assigned activity sensors have been inactive
-    for the configured time.
+  description: >-
+    Independently switch off room lights after each zone's adjustable inactivity
+    timeout. Manual light activation starts a fresh timeout. Dry-run logs decisions
+    without switching lights off.
   triggers:
-  - trigger: state
-    entity_id:
-    - binary_sensor.kitchen_motion_sensor
-    - binary_sensor.motionsensor_hal_switchbot_plinth
-    - binary_sensor.small_bedroom_motion_occupancy
-    - binary_sensor.motionsensor_kitchen_exhaust
-    - binary_sensor.bathroom_motion_occupancy
-    - binary_sensor.big_bedroom_motion_occupancy
-    - binary_sensor.contactsensor_front_door
-    - binary_sensor.sensor_motion_bedroom_1_motion
-    - binary_sensor.motionsensor_kitchen_switchbot_plinth
-    - binary_sensor.motionsensor_hal_switchbot_front_door
-    - light.kitchen_lights_all
-    - light.small_bed_lights_all
-    - light.bathroom_lights_all
-    - light.big_bedroom_light
-    - light.dining_lights_all
-    - light.eva_light
-    - light.hal_lights_all
-    - light.light_living_led_strip
-    - light.yeelink_mono6_e86b_switch_status
-    - light.yeelink_mono6_2ed7_light
-    - light.eva_bedroom_light
-  conditions: []
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_kitchen_ready
+      to: "on"
+      id: kitchen
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_small_bedroom_ready
+      to: "on"
+      id: small_bedroom
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_bathroom_ready
+      to: "on"
+      id: bathroom
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_big_bedroom_ready
+      to: "on"
+      id: big_bedroom
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_dining_ready
+      to: "on"
+      id: dining
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+      to: "on"
+      id: hallway_eva
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_living_area_ready
+      to: "on"
+      id: living_area
+    - trigger: state
+      entity_id: binary_sensor.unused_room_lights_eva_bedroom_ready
+      to: "on"
+      id: eva_bedroom
+    - trigger: state
+      entity_id: input_boolean.unused_room_lights_enabled
+      to: "on"
+      id: recheck
+    - trigger: state
+      entity_id: input_boolean.unused_room_lights_dry_run
+      to: "off"
+      id: recheck
+  conditions:
+    - condition: state
+      entity_id: input_boolean.unused_room_lights_enabled
+      state: "on"
   actions:
-  - choose:
-    - conditions:
-      - condition: state
-        entity_id: light.kitchen_lights_all
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.kitchen_motion_sensor
-        - binary_sensor.motionsensor_hal_switchbot_plinth
-        state: 'off'
-        for: 00:15:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.kitchen_lights_all
-    - conditions:
-      - condition: state
-        entity_id: light.small_bed_lights_all
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.small_bedroom_motion_occupancy
-        - binary_sensor.motionsensor_kitchen_exhaust
-        state: 'off'
-        for: 00:20:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.small_bed_lights_all
-    - conditions:
-      - condition: state
-        entity_id: light.bathroom_lights_all
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.bathroom_motion_occupancy
-        - binary_sensor.motionsensor_kitchen_exhaust
-        - binary_sensor.motionsensor_hal_switchbot_plinth
-        state: 'off'
-        for: 00:20:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.bathroom_lights_all
-    - conditions:
-      - condition: state
-        entity_id: light.big_bedroom_light
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.big_bedroom_motion_occupancy
-        - binary_sensor.motionsensor_kitchen_exhaust
-        state: 'off'
-        for: 00:20:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.big_bedroom_light
-    - conditions:
-      - condition: state
-        entity_id: light.dining_lights_all
-        state: 'on'
-      - condition: state
-        entity_id: binary_sensor.contactsensor_front_door
-        state: 'off'
-        for: 00:15:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.dining_lights_all
-    - conditions:
-      - condition: time
-        after: '23:00:00'
-        before: '20:00:00'
-      - condition: state
-        entity_id:
-        - light.eva_light
-        - light.hal_lights_all
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.motionsensor_hal_switchbot_plinth
-        - binary_sensor.motionsensor_kitchen_exhaust
-        state: 'off'
-        for: 00:03:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id:
-          - light.eva_light
-          - light.hal_lights_all
-    - conditions:
-      - condition: state
-        entity_id:
-        - light.light_living_led_strip
-        - light.yeelink_mono6_e86b_switch_status
-        - light.yeelink_mono6_2ed7_light
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.sensor_motion_bedroom_1_motion
-        - binary_sensor.motionsensor_kitchen_switchbot_plinth
-        state: 'off'
-        for: 00:30:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id:
-          - light.light_living_led_strip
-          - light.yeelink_mono6_e86b_switch_status
-          - light.yeelink_mono6_2ed7_light
-    - conditions:
-      - condition: state
-        entity_id: light.eva_bedroom_light
-        state: 'on'
-      - condition: state
-        entity_id:
-        - binary_sensor.motionsensor_hal_switchbot_front_door
-        - binary_sensor.motionsensor_hal_switchbot_plinth
-        state: 'off'
-        for: 00:20:00
-      sequence:
-      - action: light.turn_off
-        target:
-          entity_id: light.eva_bedroom_light
-  mode: parallel
-  max: 10
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: kitchen
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_kitchen_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Kitchen
+                target_lights:
+                  - light.kitchen_lights_all
+                timeout_minutes: "{{ states('unused_room_lights_kitchen_minutes') | int(15) }}"
+
+        - conditions:
+            - condition: trigger
+              id: small_bedroom
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_small_bedroom_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Small bedroom
+                target_lights:
+                  - light.small_bed_lights_all
+                timeout_minutes: "{{ states('unused_room_lights_small_bedroom_minutes') | int(20) }}"
+
+        - conditions:
+            - condition: trigger
+              id: bathroom
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_bathroom_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Bathroom
+                target_lights:
+                  - light.bathroom_lights_all
+                timeout_minutes: "{{ states('unused_room_lights_bathroom_minutes') | int(20) }}"
+
+        - conditions:
+            - condition: trigger
+              id: big_bedroom
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_big_bedroom_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Big bedroom
+                target_lights:
+                  - light.big_bedroom_light
+                timeout_minutes: "{{ states('unused_room_lights_big_bedroom_minutes') | int(20) }}"
+
+        - conditions:
+            - condition: trigger
+              id: dining
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_dining_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Dining
+                target_lights:
+                  - light.dining_lights_all
+                timeout_minutes: "{{ states('unused_room_lights_dining_minutes') | int(15) }}"
+
+        - conditions:
+            - condition: trigger
+              id: hallway_eva
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Hallway and Eva evening light
+                target_lights:
+                  - light.eva_light
+                  - light.hal_lights_all
+                timeout_minutes: "{{ states('unused_room_lights_hallway_eva_minutes') | int(3) }}"
+
+        - conditions:
+            - condition: trigger
+              id: living_area
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_living_area_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Living area
+                target_lights:
+                  - light.light_living_led_strip
+                  - light.yeelink_mono6_e86b_switch_status
+                  - light.yeelink_mono6_2ed7_light
+                timeout_minutes: "{{ states('unused_room_lights_living_area_minutes') | int(30) }}"
+
+        - conditions:
+            - condition: trigger
+              id: eva_bedroom
+            - condition: state
+              entity_id: binary_sensor.unused_room_lights_eva_bedroom_ready
+              state: "on"
+          sequence:
+            - action: script.unused_room_lights_handle
+              data:
+                room_name: Eva bedroom
+                target_lights:
+                  - light.eva_bedroom_light
+                timeout_minutes: "{{ states('unused_room_lights_eva_bedroom_minutes') | int(20) }}"
+
+        # Recheck all eligible rooms when the master is re-enabled or
+        # dry-run is switched OFF, so already-ready rooms are not missed.
+        - conditions:
+            - condition: trigger
+              id: recheck
+          sequence:
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_kitchen_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Kitchen
+                    target_lights:
+                      - light.kitchen_lights_all
+                    timeout_minutes: "{{ states('unused_room_lights_kitchen_minutes') | int(15) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_small_bedroom_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Small bedroom
+                    target_lights:
+                      - light.small_bed_lights_all
+                    timeout_minutes: "{{ states('unused_room_lights_small_bedroom_minutes') | int(20) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_bathroom_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Bathroom
+                    target_lights:
+                      - light.bathroom_lights_all
+                    timeout_minutes: "{{ states('unused_room_lights_bathroom_minutes') | int(20) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_big_bedroom_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Big bedroom
+                    target_lights:
+                      - light.big_bedroom_light
+                    timeout_minutes: "{{ states('unused_room_lights_big_bedroom_minutes') | int(20) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_dining_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Dining
+                    target_lights:
+                      - light.dining_lights_all
+                    timeout_minutes: "{{ states('unused_room_lights_dining_minutes') | int(15) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Hallway and Eva evening light
+                    target_lights:
+                      - light.eva_light
+                      - light.hal_lights_all
+                    timeout_minutes: "{{ states('unused_room_lights_hallway_eva_minutes') | int(3) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_living_area_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Living area
+                    target_lights:
+                      - light.light_living_led_strip
+                      - light.yeelink_mono6_e86b_switch_status
+                      - light.yeelink_mono6_2ed7_light
+                    timeout_minutes: "{{ states('unused_room_lights_living_area_minutes') | int(30) }}"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.unused_room_lights_eva_bedroom_ready
+                  state: "on"
+              then:
+                - action: script.unused_room_lights_handle
+                  data:
+                    room_name: Eva bedroom
+                    target_lights:
+                      - light.eva_bedroom_light
+                    timeout_minutes: "{{ states('unused_room_lights_eva_bedroom_minutes') | int(20) }}"
+  mode: queued
+  max: 20
+  max_exceeded: silent
+
