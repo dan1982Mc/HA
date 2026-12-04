@@ -21,7 +21,6 @@ input_boolean:
   unused_room_lights_enabled:
     name: Unused Room Lights - Master enable
     icon: mdi:lightbulb-auto
-    initial: true
   unused_room_lights_dry_run:
     name: Unused Room Lights - Dry run
     icon: mdi:flask-outline
