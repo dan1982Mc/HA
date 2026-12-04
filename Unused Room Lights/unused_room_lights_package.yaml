@@ -343,7 +343,7 @@ template:
 
       - name: Unused Room Lights Hallway Eva Ready
         unique_id: unused_room_lights_hallway_eva_ready
-        default_entity_id: binary_sensor.unused_room_lights_hallway_eva_ready
+        default_entity_id: binary_sensor.unused_room_lights_hallway_hallway_eva_ready
         icon: mdi:timer-check-outline
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_plinth", "binary_sensor.motionsensor_kitchen_exhaust"] %}
@@ -571,7 +571,7 @@ template:
 
       - name: Unused Room Lights Hallway Eva Status
         unique_id: unused_room_lights_hallway_eva_status
-        default_entity_id: sensor.unused_room_lights_hallway_eva_status
+        default_entity_id: sensor.unused_room_lights_hallway_hallway_eva_status
         icon: mdi:timer-sand
         state: >-
           {% set sensors = ["binary_sensor.motionsensor_hal_switchbot_plinth", "binary_sensor.motionsensor_kitchen_exhaust"] %}
