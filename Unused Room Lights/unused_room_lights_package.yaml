@@ -33,7 +33,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 15
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -43,7 +42,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 20
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -53,7 +51,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 20
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -63,7 +60,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 20
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -73,7 +69,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 15
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -83,7 +78,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 3
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -93,7 +87,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 30
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
@@ -103,7 +96,6 @@ input_number:
     min: 1
     max: 60
     step: 1
-    initial: 20
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
