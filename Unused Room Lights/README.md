@@ -74,9 +74,14 @@ The following dependencies are intentionally external to this package and must a
 
 The toilet diagnostics dashboard no longer references an initializer automation: dry-run is created ON by the package's `initial: true` setting.
 
-### Hallway template entity ID after an earlier package install
+### Hallway and Eva template entity IDs
 
-An earlier version named the hallway template entities with the repeated wording `Hallway Hallway Eva`. If that earlier package was already loaded, Home Assistant may have kept these entity IDs in its entity registry because changing `default_entity_id` does not rename an entity that already has a `unique_id`. Check **Settings → Devices & services → Entities** for `binary_sensor.unused_room_lights_hallway_hallway_eva_ready` and `sensor.unused_room_lights_hallway_hallway_eva_status`. If present, rename them to `binary_sensor.unused_room_lights_hallway_eva_ready` and `sensor.unused_room_lights_hallway_eva_status` respectively, or update the dashboard and automation references to match the entity IDs retained in your registry.
+An earlier install registered the Hallway/Eva entities with the repeated wording `Hallway Hallway Eva`. Home Assistant retains registered entity IDs when a template's `default_entity_id` changes, so the package, master automation and dashboard now consistently use the existing registry IDs:
+
+- `binary_sensor.unused_room_lights_hallway_hallway_eva_ready`
+- `sensor.unused_room_lights_hallway_hallway_eva_status`
+
+Do not rename these entities unless you also update all package, automation and dashboard references. This avoids **Entity not found** errors on an existing installation.
 
 ## Exact Home Assistant dashboard file path
 
