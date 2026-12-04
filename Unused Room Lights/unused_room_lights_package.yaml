@@ -28,9 +28,6 @@ input_boolean:
   toilet_light_off_dry_run:
     name: Toilet - Light-off dry run
     icon: mdi:flask-outline
-  toilet_controls_initialized:
-    name: Toilet - Controls initialized
-    icon: mdi:check-circle-outline
 
 input_number:
   unused_room_lights_kitchen_minutes:
@@ -667,7 +664,6 @@ template:
       - name: Toilet Light Off Eligible
         default_entity_id: binary_sensor.toilet_light_off_eligible
         unique_id: toilet_light_off_eligible
-        default_entity_id: binary_sensor.toilet_light_off_eligible
         icon: mdi:toilet
         state: >-
           {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
@@ -683,7 +679,6 @@ template:
       - name: Toilet Light Off Status
         default_entity_id: sensor.toilet_light_off_status
         unique_id: toilet_light_off_status
-        default_entity_id: sensor.toilet_light_off_status
         icon: mdi:clipboard-pulse-outline
         state: >-
           {% set cycles = states('counter.toilet_door_cycles') | int(-1) %}
@@ -770,7 +765,7 @@ script:
 
   toilet_light_off_execute:
     alias: Toilet - Turn light off and verify
-    description: Performs a guarded dry-run or explicit switch.turn_off and confirms the result.
+    description: Performs a guarded dry-run or switch.toggle action, then confirms the switch is OFF.
     mode: single
     sequence:
       - condition: state
@@ -800,7 +795,7 @@ script:
             data:
               name: Toilet - Dry run
               message: >-
-                Would turn OFF the toilet switch. Door closed, two door cycles
+                Would toggle the toilet switch OFF. Door closed, two door cycles
                 counted, illuminance above threshold and switch currently ON.
               entity_id: switch.bot_3061_toilet_2
           - action: counter.reset
@@ -810,7 +805,15 @@ script:
             target:
               entity_id: timer.toilet_door_cycle_reset
         else:
-          - action: switch.turn_off
+          # Recheck immediately before the toggle so a changed/unavailable
+          # safety condition cannot accidentally turn an already-OFF switch ON.
+          - condition: state
+            entity_id: binary_sensor.toilet_light_off_eligible
+            state: "on"
+          - condition: state
+            entity_id: switch.bot_3061_toilet_2
+            state: "on"
+          - action: switch.toggle
             target:
               entity_id: switch.bot_3061_toilet_2
             continue_on_error: true
@@ -861,7 +864,7 @@ script:
                 data:
                   name: Toilet - Light off failure
                   message: >-
-                    switch.turn_off was requested, but the switch did not
+                    switch.toggle was requested, but the switch did not
                     confirm OFF within {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
                     State: {{ states('switch.bot_3061_toilet_2') }}.
                   entity_id: switch.bot_3061_toilet_2
