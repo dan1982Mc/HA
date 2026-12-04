@@ -25,6 +25,12 @@ input_boolean:
     name: Unused Room Lights - Dry run
     icon: mdi:flask-outline
     initial: true
+  toilet_light_off_dry_run:
+    name: Toilet - Light-off dry run
+    icon: mdi:flask-outline
+  toilet_controls_initialized:
+    name: Toilet - Controls initialized
+    icon: mdi:check-circle-outline
 
 input_number:
   unused_room_lights_kitchen_minutes:
@@ -98,6 +104,113 @@ input_number:
     mode: slider
     unit_of_measurement: min
     icon: mdi:timer-outline
+
+  toilet_door_cycle_reset_minutes:
+    name: Toilet - Door-cycle reset period
+    min: 5
+    max: 120
+    step: 1
+    mode: slider
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  toilet_light_off_delay_minutes:
+    name: Toilet - Stable-closed delay
+    min: 1
+    max: 30
+    step: 1
+    mode: slider
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+  toilet_light_off_lux_threshold:
+    name: Toilet - Minimum illuminance
+    min: 1
+    max: 1000
+    step: 5
+    mode: slider
+    unit_of_measurement: lx
+    icon: mdi:brightness-6
+  toilet_light_off_verify_seconds:
+    name: Toilet - Switch confirmation timeout
+    min: 5
+    max: 30
+    step: 1
+    mode: slider
+    unit_of_measurement: s
+    icon: mdi:timer-check-outline
+
+
+input_datetime:
+  toilet_door_last_closed:
+    name: Toilet - Last door close
+    has_date: true
+    has_time: true
+  toilet_light_off_last_attempt:
+    name: Toilet - Last light-off attempt
+    has_date: true
+    has_time: true
+
+timer:
+  toilet_door_cycle_reset:
+    name: Toilet - Door-cycle inactivity reset
+    duration: "00:35:00"
+    restore: true
+
+counter:
+  toilet_light_off_success:
+    name: Toilet - Light-off successes
+    initial: 0
+    step: 1
+    minimum: 0
+    maximum: 999999
+    restore: true
+    icon: mdi:check-circle
+  toilet_light_off_failed:
+    name: Toilet - Light-off failures
+    initial: 0
+    step: 1
+    minimum: 0
+    maximum: 999999
+    restore: true
+    icon: mdi:alert-circle
+  toilet_light_off_dry_run:
+    name: Toilet - Dry-run simulations
+    initial: 0
+    step: 1
+    minimum: 0
+    maximum: 999999
+    restore: true
+    icon: mdi:flask
+  toilet_light_off_blocked:
+    name: Toilet - Blocked / skipped attempts
+    initial: 0
+    step: 1
+    minimum: 0
+    maximum: 999999
+    restore: true
+    icon: mdi:shield-alert
+  toilet_light_off_cancelled:
+    name: Toilet - Cancelled countdowns
+    initial: 0
+    step: 1
+    minimum: 0
+    maximum: 999999
+    restore: true
+    icon: mdi:cancel
+
+input_text:
+  toilet_light_off_last_result:
+    name: Toilet - Last light-off result
+    max: 255
+    mode: text
+  toilet_door_cycle_status:
+    name: Toilet - Door-cycle status
+    max: 255
+    mode: text
+
+input_button:
+  toilet_light_off_retry:
+    name: Toilet - Retry light-off check
+    icon: mdi:refresh
 
 template:
   - binary_sensor:
@@ -510,6 +623,41 @@ template:
           {% else %}{{ remaining | round(0) | int }} min remaining
           {% endif %}
 
+  - binary_sensor:
+      - name: Toilet Light Off Eligible
+        unique_id: toilet_light_off_eligible
+        icon: mdi:toilet
+        state: >-
+          {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
+          {{
+            states('counter.toilet_door_cycles') | int(-1) >= 2
+            and is_state('binary_sensor.toilet_door_contact', 'off')
+            and lux is not none
+            and lux > (states('input_number.toilet_light_off_lux_threshold') | float(50))
+            and is_state('switch.bot_3061_toilet_2', 'on')
+          }}
+
+  - sensor:
+      - name: Toilet Light Off Status
+        unique_id: toilet_light_off_status
+        icon: mdi:clipboard-pulse-outline
+        state: >-
+          {% set cycles = states('counter.toilet_door_cycles') | int(-1) %}
+          {% set door = states('binary_sensor.toilet_door_contact') %}
+          {% set lux = states('sensor.toilet_light_sensor_illuminance') | float(none) %}
+          {% set threshold = states('input_number.toilet_light_off_lux_threshold') | float(50) %}
+          {% set target = states('switch.bot_3061_toilet_2') %}
+          {% if cycles < 0 %}Door-cycle counter unavailable
+          {% elif door in ['unknown', 'unavailable'] %}BLOCKED: door contact unavailable
+          {% elif cycles < 2 %}Waiting for two completed door closes ({{ cycles }}/2)
+          {% elif door != 'off' %}PAUSED: toilet door is open
+          {% elif target in ['unknown', 'unavailable'] %}BLOCKED: toilet switch unavailable
+          {% elif target != 'on' %}No action: toilet switch already OFF
+          {% elif lux is none %}BLOCKED: illuminance sensor unavailable
+          {% elif lux <= threshold %}Waiting: illuminance {{ lux | round(0) }} lx is not above {{ threshold | round(0) }} lx
+          {% else %}Eligible: keep all safety checks true for {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes
+          {% endif %}
+
 script:
   unused_room_lights_handle:
     alias: Unused Room Lights - Handle room
@@ -567,3 +715,101 @@ script:
                 Switched off {{ room_name }} lights after
                 {{ timeout_minutes | int }} minutes without activity.
               entity_id: "{{ target_lights[0] }}"
+
+  toilet_light_off_execute:
+    alias: Toilet - Turn light off and verify
+    description: Performs a guarded dry-run or explicit switch.turn_off and confirms the result.
+    mode: single
+    sequence:
+      - condition: state
+        entity_id: binary_sensor.toilet_light_off_eligible
+        state: "on"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.toilet_light_off_last_attempt
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+      - if:
+          - condition: state
+            entity_id: input_boolean.toilet_light_off_dry_run
+            state: "on"
+        then:
+          - action: counter.increment
+            target:
+              entity_id: counter.toilet_light_off_dry_run
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.toilet_light_off_last_result
+            data:
+              value: >-
+                DRY RUN: would switch OFF the toilet light. All checks remained
+                valid for {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes.
+          - action: logbook.log
+            data:
+              name: Toilet - Dry run
+              message: >-
+                Would turn OFF the toilet switch. Door closed, two door cycles
+                counted, illuminance above threshold and switch currently ON.
+              entity_id: switch.bot_3061_toilet_2
+          - action: counter.reset
+            target:
+              entity_id: counter.toilet_door_cycles
+          - action: timer.cancel
+            target:
+              entity_id: timer.toilet_door_cycle_reset
+        else:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.bot_3061_toilet_2
+            continue_on_error: true
+          - wait_template: "{{ is_state('switch.bot_3061_toilet_2', 'off') }}"
+            timeout: "{{ states('input_number.toilet_light_off_verify_seconds') | int(10) }}"
+            continue_on_timeout: true
+          - if:
+              - condition: state
+                entity_id: switch.bot_3061_toilet_2
+                state: "off"
+            then:
+              - action: counter.increment
+                target:
+                  entity_id: counter.toilet_light_off_success
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.toilet_light_off_last_result
+                data:
+                  value: >-
+                    SUCCESS: toilet switch confirmed OFF within
+                    {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
+              - action: logbook.log
+                data:
+                  name: Toilet - Light off success
+                  message: >-
+                    Toilet switch confirmed OFF after the stable-closed delay.
+                    Delay: {{ states('input_number.toilet_light_off_delay_minutes') | int(10) }} minutes.
+                  entity_id: switch.bot_3061_toilet_2
+              - action: counter.reset
+                target:
+                  entity_id: counter.toilet_door_cycles
+              - action: timer.cancel
+                target:
+                  entity_id: timer.toilet_door_cycle_reset
+            else:
+              - action: counter.increment
+                target:
+                  entity_id: counter.toilet_light_off_failed
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.toilet_light_off_last_result
+                data:
+                  value: >-
+                    FAILURE: switch did not confirm OFF within
+                    {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
+                    Current switch state: {{ states('switch.bot_3061_toilet_2') }}.
+              - action: logbook.log
+                data:
+                  name: Toilet - Light off failure
+                  message: >-
+                    switch.turn_off was requested, but the switch did not
+                    confirm OFF within {{ states('input_number.toilet_light_off_verify_seconds') | int(10) }} seconds.
+                    State: {{ states('switch.bot_3061_toilet_2') }}.
+                  entity_id: switch.bot_3061_toilet_2
