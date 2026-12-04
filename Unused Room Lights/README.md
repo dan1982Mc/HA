@@ -1,0 +1,62 @@
+# Unused Room Lights – Automation Lab
+
+This folder contains a development package and a separate YAML dashboard for the **Unused Room Lights** automation.
+
+## Files
+
+- `unused_room_lights_package.yaml`: eight adjustable timeout helpers, master and dry-run controls, per-zone readiness/countdown template sensors, and the shared action script.
+- `Automation Lab dashboard.yaml`: independent Lovelace dashboard with timeout sliders, sensor/light states, countdown status, readiness history, and Logbook diagnostics.
+- The master automation itself is maintained in the repository root `automations.yaml`, keeping the existing automation ID.
+
+## Installation
+
+1. Ensure Home Assistant loads packages from a packages directory. The configuration commonly contains:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+   Do not add a second `homeassistant:` key if one already exists; add the `packages:` line under the existing key.
+
+2. Copy `unused_room_lights_package.yaml` into the configured packages directory, for example `/config/packages/unused_room_lights_package.yaml`.
+
+3. Update `/config/automations.yaml` from the repository root version. **Install the package first**, because the revised automation depends on the package's helpers, template sensors, and script.
+
+4. Restart Home Assistant (or reload the relevant helpers/template entities and automations). A full restart is the safest first installation because this package introduces new helper and template entities.
+
+5. Copy `Automation Lab dashboard.yaml` into `/config/automation_lab_dashboard.yaml` and register it as a YAML dashboard. For example:
+
+   ```yaml
+   lovelace:
+     dashboards:
+       automation-lab:
+         mode: yaml
+         title: Automation Lab
+         icon: mdi:flask
+         show_in_sidebar: true
+         filename: automation_lab_dashboard.yaml
+   ```
+
+   Merge this under any existing `lovelace:` key rather than creating a duplicate key. Alternatively, create a dashboard through **Settings → Dashboards** and select the YAML dashboard option, where available.
+
+## Initial settings and safe testing
+
+- Master enable: ON
+- Dry-run: ON
+- Dry-run writes a Logbook entry describing what would be switched off; it does not switch the lights off.
+- Turn Dry-run OFF only after verifying the room sensor assignments and timeout behaviour.
+- The initial timeout values are preserved from the previous automation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
+- Each timeout can be adjusted from 1 to 60 minutes. The readiness/countdown template sensors recalculate on helper changes and refresh at least once per minute.
+- Unknown/unavailable assigned sensors prevent a zone from becoming ready.
+
+## Preserved assumptions to review
+
+- Room-to-sensor assignments are unchanged from the previous automation. Some assignments have names suggesting another room; verify their actual physical coverage before enabling real switch-off.
+- Dining still uses `binary_sensor.contactsensor_front_door` as its sole occupancy proxy. The OFF state is treated as the no-activity/closed condition, matching the prior automation; a contact sensor is not motion detection.
+- The combined Hallway + Eva evening-light condition is preserved as 23:00–20:00, meaning it is paused from 20:00 to 23:00. Change this only after confirming the intended schedule.
+- The shared Hallway/Eva evening zone turns off both `light.eva_light` and `light.hal_lights_all` together, as before.
+
+## Important behaviour
+
+The timer age is calculated from the latest state change among the assigned sensors and any target light that is currently ON. This prevents a target light being switched ON after a long inactive period from being immediately switched OFF. For grouped lights, the group entity's own state changes are what the automation can observe; switching another member ON while the group is already ON may not change the group's `last_changed` timestamp.
