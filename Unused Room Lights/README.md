@@ -61,9 +61,18 @@ This folder contains a development package and a separate YAML dashboard for the
 
 The timer age is calculated from the latest state change among the assigned sensors and any target light that is currently ON. This prevents a target light being switched ON after a long inactive period from being immediately switched OFF. For grouped lights, the group entity's own state changes are what the automation can observe; switching another member ON while the group is already ON may not change the group's `last_changed` timestamp.
 
-### Existing toilet door-cycle counter dependency
+### Toilet diagnostics dependencies
 
-The toilet automations continue to use `counter.toilet_door_cycles`, which was already referenced by the previous toilet automations. It is intentionally not redefined in this package to avoid creating a duplicate if it is already a UI helper. Before enabling the package, confirm that this existing counter entity is present in **Settings → Devices & services → Helpers**. If it is missing, create a Counter helper with entity ID `counter.toilet_door_cycles`, initial value 0, step 1, minimum 0, maximum 2, and restore enabled.
+The package creates the toilet status/eligibility sensors, tuning controls, retry button, timer, last-result fields and statistics counters. If these appear as **Entity not found**, confirm that this file is installed in the active packages directory (for example `/config/packages/unused_room_lights_package.yaml`), that `configuration.yaml` includes that directory under `homeassistant: packages:`, and restart Home Assistant.
+
+The following dependencies are intentionally external to this package and must already exist with these exact entity IDs:
+
+- `counter.toilet_door_cycles`: existing Counter helper. If missing, create a Counter helper with initial value 0, step 1, minimum 0, maximum 2, and restore enabled.
+- `binary_sensor.toilet_door_contact`: physical toilet door contact.
+- `sensor.toilet_light_sensor_illuminance`: physical illuminance sensor.
+- `switch.bot_3061_toilet_2`: physical toilet light switch.
+
+The toilet diagnostics dashboard no longer references an initializer automation: dry-run is created ON by the package's `initial: true` setting.
 
 ### Hallway template entity ID after an earlier package install
 
