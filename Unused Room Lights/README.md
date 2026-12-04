@@ -6,7 +6,7 @@ This folder contains a development package and a separate YAML dashboard for the
 
 - `unused_room_lights_package.yaml`: eight adjustable timeout helpers, master and dry-run controls, per-zone readiness/countdown template sensors, and the shared action script.
 - `Automation Lab dashboard.yaml`: independent Lovelace dashboard with timeout sliders, sensor/light states, countdown status, readiness history, and Logbook diagnostics.
-- The master automation itself is maintained in the repository root `automations.yaml`, keeping the existing automation ID.
+- The master automation is also included in the repository root `automations (curent_261204).yaml` snapshot, keeping the existing automation ID. Use this dated snapshot as the current full-automation reference; the separate root `automations.yaml` is older and should not be used to replace your live automation file.
 
 ## Installation
 
@@ -21,7 +21,7 @@ This folder contains a development package and a separate YAML dashboard for the
 
 2. Copy `unused_room_lights_package.yaml` into the configured packages directory, for example `/config/packages/unused_room_lights_package.yaml`.
 
-3. Update `/config/automations.yaml` from the repository root version. **Install the package first**, because the revised automation depends on the package's helpers, template sensors, and script.
+3. In `automations (curent_261204).yaml`, copy the complete `Unused Room Lights - Master` block (ID `1791468031017`) into your live `/config/automations.yaml`, replacing the existing block with the same ID. Do not replace the live file with the separate root `automations.yaml`, because that copy is older. **Install the package first**, because the revised automation depends on its helpers, template sensors, and script.
 
 4. Restart Home Assistant (or reload the relevant helpers/template entities and automations). A full restart is the safest first installation because this package introduces new helper and template entities.
 
@@ -47,7 +47,7 @@ This folder contains a development package and a separate YAML dashboard for the
 - Dry-run writes a Logbook entry describing what would be switched off; it does not switch the lights off.
 - Turn Dry-run OFF only after verifying the room sensor assignments and timeout behaviour.
 - The initial timeout values are preserved from the previous automation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
-- Each timeout can be adjusted from 1 to 60 minutes. The readiness/countdown template sensors recalculate on helper changes and refresh at least once per minute.
+- Each timeout can be adjusted from 1 to 60 minutes. Timeout values restore from their last saved states across Home Assistant restarts. On first installation, set the sliders to the recommended values listed above. The readiness/countdown template sensors recalculate on helper changes and refresh at least once per minute.
 - Unknown/unavailable assigned sensors prevent a zone from becoming ready.
 
 ## Preserved assumptions to review
