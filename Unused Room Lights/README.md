@@ -64,3 +64,7 @@ The timer age is calculated from the latest state change among the assigned sens
 ### Existing toilet door-cycle counter dependency
 
 The toilet automations continue to use `counter.toilet_door_cycles`, which was already referenced by the previous toilet automations. It is intentionally not redefined in this package to avoid creating a duplicate if it is already a UI helper. Before enabling the package, confirm that this existing counter entity is present in **Settings → Devices & services → Helpers**. If it is missing, create a Counter helper with entity ID `counter.toilet_door_cycles`, initial value 0, step 1, minimum 0, maximum 2, and restore enabled.
+
+### Hallway template entity ID after an earlier package install
+
+An earlier version named the hallway template entities with the repeated wording `Hallway Hallway Eva`. If that earlier package was already loaded, Home Assistant may have kept these entity IDs in its entity registry because changing `default_entity_id` does not rename an entity that already has a `unique_id`. Check **Settings → Devices & services → Entities** for `binary_sensor.unused_room_lights_hallway_hallway_eva_ready` and `sensor.unused_room_lights_hallway_hallway_eva_status`. If present, rename them to `binary_sensor.unused_room_lights_hallway_eva_ready` and `sensor.unused_room_lights_hallway_eva_status` respectively, or update the dashboard and automation references to match the entity IDs retained in your registry.
