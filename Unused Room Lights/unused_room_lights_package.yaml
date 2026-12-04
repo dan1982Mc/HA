@@ -561,7 +561,6 @@ script:
               message: >-
                 {{ room_name }} would switch off {{ target_lights | join(', ') }}
                 after {{ timeout_minutes | int }} minutes without activity.
-              entity_id: "{{ target_lights }}"
         else:
           - action: light.turn_off
             data:
@@ -572,4 +571,3 @@ script:
               message: >-
                 Switched off {{ room_name }} lights after
                 {{ timeout_minutes | int }} minutes without activity.
-              entity_id: "{{ target_lights }}"
