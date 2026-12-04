@@ -292,7 +292,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_kitchen_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_kitchen_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Small bedroom Ready
@@ -323,7 +323,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_small_bedroom_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_small_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Bathroom Ready
@@ -354,7 +354,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_bathroom_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_bathroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Big bedroom Ready
@@ -385,7 +385,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_big_bedroom_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_big_bedroom_minutes') | float(20) * 60) }}
 
       - name: Unused Room Lights Dining Ready
@@ -416,7 +416,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_dining_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_dining_minutes') | float(15) * 60) }}
 
       - name: Unused Room Lights Hallway Eva Ready
@@ -447,7 +447,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_hallway_eva_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_hallway_eva_minutes') | float(3) * 60) and (now().hour >= 23 or now().hour < 20) }}
 
       - name: Unused Room Lights Living area Ready
@@ -478,7 +478,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_living_area_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_living_area_minutes') | float(30) * 60) }}
 
       - name: Unused Room Lights Eva bedroom Ready
@@ -509,7 +509,7 @@ template:
               {% set ns.reset_times = ns.reset_times + [as_timestamp(states[entity].last_changed, 0)] %}
             {% endif %}
           {% endfor %}
-          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) %}
+          {% set elapsed = as_timestamp(now()) - (ns.reset_times | max) if ns.reset_times else 0 %}
           {{ ns.sensors_available and ns.clear and ns.light_on and ns.lights_available and states('input_number.unused_room_lights_eva_bedroom_minutes') not in ['unknown', 'unavailable'] and elapsed >= (states('input_number.unused_room_lights_eva_bedroom_minutes') | float(20) * 60) }}
   - sensor:
       - name: Unused Room Lights Kitchen Status
