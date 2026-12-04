@@ -42,8 +42,8 @@ This folder contains a development package and a separate YAML dashboard for the
 
 ## Initial settings and safe testing
 
-- Master enable: ON
-- Dry-run: ON
+- Master enable: OFF on first installation (enable it manually after checking the sensors)
+- Dry-run: ON by default
 - Dry-run writes a Logbook entry describing what would be switched off; it does not switch the lights off.
 - Turn Dry-run OFF only after verifying the room sensor assignments and timeout behaviour.
 - The initial timeout values are preserved from the previous automation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
