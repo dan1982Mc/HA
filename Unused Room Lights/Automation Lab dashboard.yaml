@@ -417,7 +417,7 @@ views:
 
           This view monitors the toilet door-cycle counter and the automatic light-off decision.
 
-          **Switch-off sequence:** two completed door closes; door remains closed; illuminance is valid and above the threshold; the toilet switch is ON; all checks remain true for the configured delay. The script rechecks eligibility and switch state, uses **switch.toggle**, then verifies that the switch reports OFF.
+          **Switch-off sequence:** two completed door closes; door remains closed; illuminance is valid and above the threshold for the configured delay. The switch state is never checked. The script sends **switch.toggle** and confirms success only when the door still reports closed and illuminance falls to or below the configured threshold.
 
           Dry-run is created ON by default. In dry-run, the action is recorded but the physical switch is not changed. Check the sensor readings and results before turning dry-run OFF.
 
@@ -454,7 +454,7 @@ views:
           - entity: input_number.toilet_light_off_lux_threshold
             name: Minimum illuminance (lx)
           - entity: input_number.toilet_light_off_verify_seconds
-            name: Switch OFF confirmation timeout (seconds)
+            name: Sensor confirmation timeout (seconds)
           - entity: input_button.toilet_light_off_retry
             name: Retry now (still requires all safety checks)
 
@@ -474,7 +474,7 @@ views:
           - entity: sensor.toilet_light_sensor_illuminance
             name: Illuminance
           - entity: switch.bot_3061_toilet_2
-            name: Toilet light switch
+            name: Toilet toggle actuator (state is informational only)
 
       - type: entities
         title: Outcomes and statistics
@@ -487,9 +487,9 @@ views:
           - entity: input_text.toilet_door_cycle_status
             name: Door-cycle status
           - entity: counter.toilet_light_off_success
-            name: Verified successes
+            name: Sensor-confirmed successes
           - entity: counter.toilet_light_off_failed
-            name: Switch-off failures
+            name: Sensor confirmation failures
           - entity: counter.toilet_light_off_dry_run
             name: Dry-run simulations
           - entity: counter.toilet_light_off_blocked
