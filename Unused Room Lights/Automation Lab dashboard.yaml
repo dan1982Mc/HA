@@ -287,9 +287,11 @@ views:
 
           This view monitors the toilet door-cycle counter and the automatic light-off decision.
 
-          **Switch-off sequence:** two completed door closes; door remains closed; illuminance sensor is available and above the threshold; toilet switch is ON; all conditions stay true for the configured delay. The action is an explicit OFF command, followed by a state confirmation. It never uses toggle.
+          **Switch-off sequence:** two completed door closes; door remains closed; illuminance is valid and above the threshold; the toilet switch is ON; all checks remain true for the configured delay. The script rechecks eligibility and switch state, uses **switch.toggle**, then verifies that the switch reports OFF.
 
-          Dry-run is enabled by the first-install initializer. In dry-run, the action is recorded but the switch is not changed. Check the sensor readings and results before turning dry-run OFF.
+          Dry-run is created ON by default. In dry-run, the action is recorded but the physical switch is not changed. Check the sensor readings and results before turning dry-run OFF.
+
+          **Missing-entity check:** most controls, status sensors and statistics on this page are created by `/config/packages/unused_room_lights_package.yaml`. Make sure Home Assistant loads that package and restart after installing it. The door-cycle counter and the physical door, illuminance and switch entities are separate dependencies; their exact entity IDs must exist in Home Assistant.
 
       - type: entities
         title: Current decision and controls
@@ -306,8 +308,6 @@ views:
             name: Count door cycles
           - entity: automation.toilet_light_off_after_exit
             name: Light off after exit
-          - entity: automation.toilet_initialize_tuning_controls
-            name: Initialize tuning controls
 
       - type: entities
         title: Adjustable inputs
@@ -392,7 +392,7 @@ views:
 
       - type: markdown
         content: |
-          **Trace troubleshooting:** open the relevant automation under Settings → Automations & scenes and inspect its Trace. The trace shows each branch and whether the explicit OFF request was followed by an OFF confirmation.
+          **Trace troubleshooting:** open the relevant automation under Settings → Automations & scenes and inspect its Trace. The trace shows each branch and whether the toggle request was followed by an OFF confirmation.
 
           - Success: switch state was confirmed OFF.
           - Failure: OFF was requested but not confirmed before the timeout.
