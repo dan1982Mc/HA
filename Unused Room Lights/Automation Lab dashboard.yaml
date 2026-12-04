@@ -2,6 +2,7 @@ title: Automation Lab
 
 views:
   - title: Room timers
+    type: masonry
     path: unused-room-lights
     icon: mdi:lightbulb-auto
     cards:
@@ -213,6 +214,7 @@ views:
                 name: Eva bedroom light
 
   - title: Diagnostics
+    type: masonry
     path: diagnostics
     icon: mdi:bug-check-outline
     cards:
@@ -277,6 +279,7 @@ views:
           - binary_sensor.unused_room_lights_eva_bedroom_ready
 
   - title: Toilet diagnostics
+    type: masonry
     path: toilet-diagnostics
     icon: mdi:toilet
     cards:
