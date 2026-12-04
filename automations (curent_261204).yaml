@@ -4035,6 +4035,10 @@
       to: "on"
       id: eva_bedroom
     - trigger: state
+      entity_id: automation.unused_room_lights_master
+      to: "on"
+      id: recheck
+    - trigger: state
       entity_id: input_boolean.unused_room_lights_enabled
       to: "on"
       id: recheck
@@ -4263,6 +4267,8 @@
   mode: queued
   max: 20
   max_exceeded: silent
+  trace:
+    stored_traces: 10
 
 
 - id: '1792055940899'
