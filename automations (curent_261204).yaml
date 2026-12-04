@@ -3934,7 +3934,7 @@
               target:
                 entity_id: timer.toilet_door_cycle_reset
               data:
-                duration: "{{ (states('input_number.toilet_door_cycle_reset_minutes') | int(35)) * 60 }}"
+                duration: "{{ '%02d:%02d:00' | format((states('input_number.toilet_door_cycle_reset_minutes') | int(35)) // 60, (states('input_number.toilet_door_cycle_reset_minutes') | int(35)) % 60) }}"
             - action: input_text.set_value
               target:
                 entity_id: input_text.toilet_door_cycle_status
