@@ -4,9 +4,9 @@ views:
     path: unused-room-lights
     icon: mdi:lightbulb-auto
     cards:
-        - type: vertical-stack
+      - type: vertical-stack
         cards:
-        - type: markdown
+          - type: markdown
             content: |
               # Unused Room Lights
               Development and troubleshooting controls. Each room has an independent timeout.
@@ -28,7 +28,7 @@ views:
                 name: Master automation
     
           - type: grid
-                columns: 3
+            columns: 3
             square: false
             cards:
               - type: entities
@@ -213,7 +213,7 @@ views:
                   - entity: light.eva_bedroom_light
                     name: Eva bedroom light
     
-      - title: Diagnostics
+  - title: Diagnostics
     type: masonry
     path: diagnostics
     icon: mdi:bug-check-outline
