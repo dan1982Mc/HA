@@ -4224,6 +4224,9 @@
       entity_id: automation.unused_room_lights_master
       to: "on"
       id: recheck
+    - trigger: homeassistant
+      event: start
+      id: recheck
     - trigger: state
       entity_id: input_boolean.unused_room_lights_enabled
       to: "on"
@@ -4248,6 +4251,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Kitchen
+                ready_entity: binary_sensor.unused_room_lights_kitchen_ready
                 target_lights:
                   - light.kitchen_lights_all
                 timeout_minutes: "{{ states('input_number.unused_room_lights_kitchen_minutes') | int(15) }}"
@@ -4262,6 +4266,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Small bedroom
+                ready_entity: binary_sensor.unused_room_lights_small_bedroom_ready
                 target_lights:
                   - light.small_bed_lights_all
                 timeout_minutes: "{{ states('input_number.unused_room_lights_small_bedroom_minutes') | int(20) }}"
@@ -4276,6 +4281,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Bathroom
+                ready_entity: binary_sensor.unused_room_lights_bathroom_ready
                 target_lights:
                   - light.bathroom_lights_all
                 timeout_minutes: "{{ states('input_number.unused_room_lights_bathroom_minutes') | int(20) }}"
@@ -4290,6 +4296,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Big bedroom
+                ready_entity: binary_sensor.unused_room_lights_big_bedroom_ready
                 target_lights:
                   - light.big_bedroom_light
                 timeout_minutes: "{{ states('input_number.unused_room_lights_big_bedroom_minutes') | int(20) }}"
@@ -4304,6 +4311,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Dining
+                ready_entity: binary_sensor.unused_room_lights_dining_ready
                 target_lights:
                   - light.dining_lights_all
                 timeout_minutes: "{{ states('input_number.unused_room_lights_dining_minutes') | int(15) }}"
@@ -4318,6 +4326,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Hallway and Eva evening light
+                ready_entity: binary_sensor.unused_room_lights_hallway_eva_ready
                 target_lights:
                   - light.eva_light
                   - light.hal_lights_all
@@ -4333,6 +4342,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Living area
+                ready_entity: binary_sensor.unused_room_lights_living_area_ready
                 target_lights:
                   - light.light_living_led_strip
                   - light.yeelink_mono6_e86b_switch_status
@@ -4349,6 +4359,7 @@
             - action: script.unused_room_lights_handle
               data:
                 room_name: Eva bedroom
+                ready_entity: binary_sensor.unused_room_lights_eva_bedroom_ready
                 target_lights:
                   - light.eva_bedroom_light
                 timeout_minutes: "{{ states('input_number.unused_room_lights_eva_bedroom_minutes') | int(20) }}"
@@ -4367,6 +4378,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Kitchen
+                    ready_entity: binary_sensor.unused_room_lights_kitchen_ready
                     target_lights:
                       - light.kitchen_lights_all
                     timeout_minutes: "{{ states('input_number.unused_room_lights_kitchen_minutes') | int(15) }}"
@@ -4378,6 +4390,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Small bedroom
+                    ready_entity: binary_sensor.unused_room_lights_small_bedroom_ready
                     target_lights:
                       - light.small_bed_lights_all
                     timeout_minutes: "{{ states('input_number.unused_room_lights_small_bedroom_minutes') | int(20) }}"
@@ -4389,6 +4402,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Bathroom
+                    ready_entity: binary_sensor.unused_room_lights_bathroom_ready
                     target_lights:
                       - light.bathroom_lights_all
                     timeout_minutes: "{{ states('input_number.unused_room_lights_bathroom_minutes') | int(20) }}"
@@ -4400,6 +4414,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Big bedroom
+                    ready_entity: binary_sensor.unused_room_lights_big_bedroom_ready
                     target_lights:
                       - light.big_bedroom_light
                     timeout_minutes: "{{ states('input_number.unused_room_lights_big_bedroom_minutes') | int(20) }}"
@@ -4411,6 +4426,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Dining
+                    ready_entity: binary_sensor.unused_room_lights_dining_ready
                     target_lights:
                       - light.dining_lights_all
                     timeout_minutes: "{{ states('input_number.unused_room_lights_dining_minutes') | int(15) }}"
@@ -4422,6 +4438,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Hallway and Eva evening light
+                    ready_entity: binary_sensor.unused_room_lights_hallway_eva_ready
                     target_lights:
                       - light.eva_light
                       - light.hal_lights_all
@@ -4434,6 +4451,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Living area
+                    ready_entity: binary_sensor.unused_room_lights_living_area_ready
                     target_lights:
                       - light.light_living_led_strip
                       - light.yeelink_mono6_e86b_switch_status
@@ -4447,6 +4465,7 @@
                 - action: script.unused_room_lights_handle
                   data:
                     room_name: Eva bedroom
+                    ready_entity: binary_sensor.unused_room_lights_eva_bedroom_ready
                     target_lights:
                       - light.eva_bedroom_light
                     timeout_minutes: "{{ states('input_number.unused_room_lights_eva_bedroom_minutes') | int(20) }}"
