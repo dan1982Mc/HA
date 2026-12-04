@@ -68,3 +68,13 @@ The toilet automations continue to use `counter.toilet_door_cycles`, which was a
 ### Hallway template entity ID after an earlier package install
 
 An earlier version named the hallway template entities with the repeated wording `Hallway Hallway Eva`. If that earlier package was already loaded, Home Assistant may have kept these entity IDs in its entity registry because changing `default_entity_id` does not rename an entity that already has a `unique_id`. Check **Settings → Devices & services → Entities** for `binary_sensor.unused_room_lights_hallway_hallway_eva_ready` and `sensor.unused_room_lights_hallway_hallway_eva_status`. If present, rename them to `binary_sensor.unused_room_lights_hallway_eva_ready` and `sensor.unused_room_lights_hallway_eva_status` respectively, or update the dashboard and automation references to match the entity IDs retained in your registry.
+
+## Exact Home Assistant dashboard file path
+
+The YAML dashboard entry in `configuration.yaml` uses `filename: automation_lab_dashboard.yaml`. Home Assistant resolves this relative to the main `/config` directory. Therefore the live file must be exactly:
+
+`/config/automation_lab_dashboard.yaml`
+
+Do not leave it only in `/config/packages/` or `/config/Unused Room Lights/`. Copy the contents of this repository file into that root-level file. After saving, open Automation Lab and use the dashboard three-dot menu → **Refresh**. A browser hard refresh alone does not reload YAML dashboard configuration.
+
+The dashboard YAML itself starts with `views:` (the title is already supplied by the dashboard registration) and contains three explicit masonry views: Room timers, Diagnostics and Toilet diagnostics.
