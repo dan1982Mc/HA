@@ -5,7 +5,7 @@ This folder contains a development package and a separate YAML dashboard for the
 ## Files
 
 - `unused_room_lights_package.yaml`: eight adjustable timeout helpers, master and dry-run controls, per-zone readiness/countdown template sensors, and the shared action script.
-- `Automation Lab dashboard.yaml`: independent Lovelace dashboard with timeout sliders, sensor/light states, countdown status, readiness history, and Logbook diagnostics.
+- `Automation Lab dashboard.yaml`: independent Lovelace dashboard with room timeout controls, explicit per-room diagnostic reasons, readiness history, live target states, action counters, last outcome, and a 7-day attempt Logbook.
 - The master automation is also included in the repository root `automations (curent_261204).yaml` snapshot, keeping the existing automation ID. Use this dated snapshot as the current full-automation reference; the separate root `automations.yaml` is older and should not be used to replace your live automation file.
 
 ## Installation
@@ -58,6 +58,18 @@ This folder contains a development package and a separate YAML dashboard for the
 - Dining still uses `binary_sensor.contactsensor_front_door` as its sole occupancy proxy. The OFF state is treated as the no-activity/closed condition, matching the prior automation; a contact sensor is not motion detection.
 - The combined Hallway + Eva evening-light condition is preserved as 23:00–20:00, meaning it is paused from 20:00 to 23:00. Change this only after confirming the intended schedule.
 - The shared Hallway/Eva evening zone turns off both `light.eva_light` and `light.hal_lights_all` together, as before.
+
+## Diagnostics and action outcomes
+
+The Diagnostics view shows a reason/countdown sensor for each room, its readiness binary sensor, assigned activity inputs, and target light states. The reason sensor identifies unavailable inputs, active motion/contact, all target lights OFF, time restrictions, remaining timeout, or full readiness.
+
+The shared room handler records each eligible execution:
+- **DRY RUN:** records the simulated switch-off without sending a light command.
+- **BLOCKED:** the master permission or readiness condition changed before execution.
+- **SUCCESS:** all target light entities reported OFF within 10 seconds of the OFF command.
+- **FAILURE:** one or more target lights did not confirm OFF within 10 seconds.
+
+Each execution updates the last-action timestamp, room and outcome, increments its persistent result counter, and creates a Logbook event. The Diagnostics page shows the latest result, cumulative counters, readiness history and Logbook entries from the last seven days. The Logbook's actual historical retention depends on Home Assistant Recorder settings.
 
 ## Important behaviour
 
