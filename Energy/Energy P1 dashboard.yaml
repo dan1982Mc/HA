@@ -1982,8 +1982,8 @@ views:
             entities:
               - entity: input_boolean.solar_energy_15min_baseline_initialized
                 name: Meter baseline initialized
-              - entity: input_datetime.solar_energy_15min_last_sample_at
-                name: Last successful sample time
+              - entity: input_text.solar_energy_15min_last_sample_at
+                name: Last successful sample timestamp
               - entity: input_number.solar_energy_15min_last_interval_kwh
                 name: Last interval use · kWh
               - entity: input_number.solar_energy_15min_last_duration_min
