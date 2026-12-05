@@ -3913,7 +3913,7 @@ automation:
                 data:
                   current_meter_kwh: "{{ current_meter | round(3) }}"
                   previous_meter_kwh: "{{ previous_meter | round(3) }}"
-                  interval_start: "{{ previous_sample }}"
+                  interval_start: "{{ as_local(as_datetime(previous_sample)).isoformat() }}"
                   interval_end: "{{ now().isoformat() }}"
               - action: input_number.set_value
                 target:
