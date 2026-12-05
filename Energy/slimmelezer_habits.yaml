@@ -160,6 +160,10 @@ input_text:
     max: 100
     mode: text
     initial: Waiting for initial meter baseline
+  solar_energy_15min_last_sample_at:
+    name: Solar electricity archive last timezone-aware sample timestamp
+    max: 64
+    mode: text
 input_datetime:
   energy_manual_activity_started_at:
     name: Manual activity started at
@@ -197,10 +201,6 @@ input_datetime:
   thermostat_boost_window_end:
     name: Thermostat bedroom boost end time
     has_date: false
-    has_time: true
-  solar_energy_15min_last_sample_at:
-    name: Solar electricity archive last sample time
-    has_date: true
     has_time: true
 
 input_number:
@@ -3865,7 +3865,7 @@ automation:
       - variables:
           current_meter: "{{ states('sensor.slimmelezer_electricity_total') | float(0) }}"
           previous_meter: "{{ states('input_number.solar_energy_15min_last_meter_kwh') | float(0) }}"
-          previous_sample: "{{ states('input_datetime.solar_energy_15min_last_sample_at') }}"
+          previous_sample: "{{ states('input_text.solar_energy_15min_last_sample_at') }}"
           previous_sample_ts: "{{ as_timestamp(previous_sample, default=0) | float(0) }}"
           elapsed_seconds: "{{ (as_timestamp(now()) - (previous_sample_ts | float(0))) | int(0) }}"
           has_baseline: >-
@@ -3882,11 +3882,11 @@ automation:
                   entity_id: input_number.solar_energy_15min_last_meter_kwh
                 data:
                   value: "{{ current_meter }}"
-              - action: input_datetime.set_datetime
+              - action: input_text.set_value
                 target:
-                  entity_id: input_datetime.solar_energy_15min_last_sample_at
+                  entity_id: input_text.solar_energy_15min_last_sample_at
                 data:
-                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+                  value: "{{ now().isoformat() }}"
               - action: input_number.set_value
                 target:
                   entity_id: input_number.solar_energy_15min_last_interval_kwh
@@ -3913,18 +3913,18 @@ automation:
                 data:
                   current_meter_kwh: "{{ current_meter | round(3) }}"
                   previous_meter_kwh: "{{ previous_meter | round(3) }}"
-                  interval_start: "{{ as_local(as_datetime(previous_sample)).isoformat() }}"
+                  interval_start: "{{ as_datetime(previous_sample).isoformat() }}"
                   interval_end: "{{ now().isoformat() }}"
               - action: input_number.set_value
                 target:
                   entity_id: input_number.solar_energy_15min_last_meter_kwh
                 data:
                   value: "{{ current_meter }}"
-              - action: input_datetime.set_datetime
+              - action: input_text.set_value
                 target:
-                  entity_id: input_datetime.solar_energy_15min_last_sample_at
+                  entity_id: input_text.solar_energy_15min_last_sample_at
                 data:
-                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+                  value: "{{ now().isoformat() }}"
               - action: input_number.set_value
                 target:
                   entity_id: input_number.solar_energy_15min_last_interval_kwh
