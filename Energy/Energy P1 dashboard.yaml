@@ -1894,20 +1894,20 @@ views:
 
               These are averages since 1 July, not a full-year forecast; seasonal heating and hot-water use can make a simple annual projection misleading.
           - type: statistics-graph
-            title: Electricity consumption · monthly · last 12 months
+            title: Electricity consumption · monthly · last 5 years
             chart_type: bar
             period: month
-            days_to_show: 365
+            days_to_show: 1825
             stat_types:
               - change
             entities:
               - entity: sensor.slimmelezer_electricity_total
                 name: Electricity · kWh
           - type: statistics-graph
-            title: Gas consumption · monthly · last 12 months
+            title: Gas consumption · monthly · last 5 years
             chart_type: bar
             period: month
-            days_to_show: 365
+            days_to_show: 1825
             stat_types:
               - change
             entities:
@@ -1958,10 +1958,10 @@ views:
               - entity: sensor.slimmelezer_electricity_total
                 name: Electricity · kWh
           - type: statistics-graph
-            title: Electricity by tariff · monthly · last 12 months
+            title: Electricity by tariff · monthly · last 5 years
             chart_type: bar-stack
             period: month
-            days_to_show: 365
+            days_to_show: 1825
             stat_types:
               - change
             entities:
