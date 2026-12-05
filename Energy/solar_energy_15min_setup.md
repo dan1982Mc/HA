@@ -1,0 +1,39 @@
+# Dedicated 15-minute electricity archive
+
+This logger records only household electricity use for solar-panel and battery sizing. It does not extend Home Assistant Recorder retention and does not copy other entities into the archive.
+
+## What it records
+
+The automation samples the existing cumulative meter entity `sensor.slimmelezer_electricity_total` every 15 minutes and calculates the difference from the previous successful sample.
+
+The CSV columns are:
+
+- `interval_start` and `interval_end`: local, timezone-aware interval boundaries
+- `duration_minutes`: actual elapsed time between readings
+- `consumption_kwh`: electricity used during that interval
+- `average_power_w`: average power over the actual interval
+- `meter_start_kwh` and `meter_end_kwh`: cumulative meter values used for the calculation
+- `quality`: `ok`, `gap`, `long_gap`, or `meter_reset`
+
+If Home Assistant is unavailable for longer than 20 minutes, the next row records the actual elapsed interval and marks it as a gap. It never labels a multi-hour aggregate as a normal 15-minute interval. If the cumulative meter falls unexpectedly, that interval is marked `meter_reset` and its consumption is left blank.
+
+## Installation
+
+1. Copy `Energy/solar_energy_logger.py` from this repository to `/config/solar_energy_logger.py` in Home Assistant. The script creates `/config/solar_energy/` and the CSV automatically.
+2. Copy the updated `Energy/slimmelezer_habits.yaml` package into the location where the existing Energy package is loaded.
+3. Restart Home Assistant so the new package helpers, automations, and `shell_command` definitions load.
+
+No File integration, Recorder allowlist, extra database, or global Recorder retention change is required.
+
+## Operation
+
+- The first successful run establishes the cumulative meter baseline. It does not create a false first interval.
+- The first CSV row is written at the following 15-minute run.
+- The CSV is stored at `/config/solar_energy/electricity_15min.csv`.
+- A weekly Sunday cleanup removes rows older than 365 days. This keeps approximately one rolling year (up to one extra week until the next cleanup).
+- The archive is inside `/config`, so include it in Home Assistant backups.
+- No historical 15-minute data is backfilled. Existing long-term statistics remain available separately for older hourly/monthly trends.
+
+## Dashboard checks
+
+The Solar & battery view shows whether a baseline has been initialized, the last successful sample time, the last interval's kWh and duration, and its quality result.
