@@ -1847,3 +1847,141 @@ views:
                 entities:
                   - entity: sensor.slimmelezer_mini_gas_consumed
                     name: Gas
+
+  - title: Solar & battery
+    path: solar-battery
+    icon: mdi:solar-power
+    type: sections
+    max_columns: 2
+    dense_section_placement: false
+    sections:
+      - type: grid
+        title: Annual and seasonal record
+        cards:
+          - type: markdown
+            content: |
+              # Solar & battery planning
+
+              This view builds the household energy baseline for future PV and battery sizing. Monthly and yearly charts use the existing cumulative P1 meter statistics; the monthly archive is saved automatically when each calendar month closes.
+
+              **Electricity** is the main input for PV and battery sizing. **Gas** is retained as a separate heating and hot-water baseline, useful when considering future electrification.
+          - type: entities
+            title: Current energy-year totals · 1 July to 30 June
+            show_header_toggle: false
+            entities:
+              - entity: sensor.energy_electricity_total_energy_year
+                name: Electricity since 1 July · kWh
+              - entity: sensor.energy_gas_total_energy_year
+                name: Gas since 1 July · m³
+              - entity: sensor.energy_cost_total_energy_year
+                name: Estimated variable energy cost · €
+              - entity: sensor.energy_electricity_total_month
+                name: Electricity this month · kWh
+              - entity: sensor.energy_gas_total_month
+                name: Gas this month · m³
+          - type: markdown
+            content: |
+              {% set year_start = now().replace(year=(now().year if now().month >= 7 else now().year - 1), month=7, day=1, hour=0, minute=0, second=0, microsecond=0) %}
+              {% set elapsed_days = (now().date() - year_start.date()).days + 1 %}
+              {% set electricity = states('sensor.energy_electricity_total_energy_year') | float(0) %}
+              {% set gas = states('sensor.energy_gas_total_energy_year') | float(0) %}
+              ## Average daily use this energy year
+
+              | Meter | Average |
+              |---|---:|
+              | Electricity | {{ (electricity / elapsed_days) | round(2) }} kWh/day |
+              | Gas | {{ (gas / elapsed_days) | round(2) }} m³/day |
+
+              These are averages since 1 July, not a full-year forecast; seasonal heating and hot-water use can make a simple annual projection misleading.
+          - type: statistics-graph
+            title: Electricity consumption · monthly · last 12 months
+            chart_type: bar
+            period: month
+            days_to_show: 365
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_electricity_total
+                name: Electricity · kWh
+          - type: statistics-graph
+            title: Gas consumption · monthly · last 12 months
+            chart_type: bar
+            period: month
+            days_to_show: 365
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_mini_gas_consumed
+                name: Gas · m³
+          - type: markdown
+            title: Completed monthly archive
+            content: |
+              This is the existing rolling archive: each value is the last completed reading saved for that calendar month. The current month is shown separately above and is archived when it closes. Each month’s archive value is replaced when that same month closes next year.
+
+              {% set month_keys = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
+              {% set month_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+              | Month | Electricity | Gas | Variable cost |
+              |---|---:|---:|---:|
+              {% for i in range(12) %}
+              {% set key = month_keys[i] %}
+              {% set electricity = states('input_number.energy_archive_electricity_' ~ key) | float(0) %}
+              {% set gas = states('input_number.energy_archive_gas_' ~ key) | float(0) %}
+              {% set cost = states('input_number.energy_archive_cost_' ~ key) | float(0) %}
+              | {{ month_names[i] }} | {{ ('%.1f kWh' | format(electricity)) if electricity > 0 else '—' }} | {{ ('%.2f m³' | format(gas)) if gas > 0 else '—' }} | {{ ('€%.2f' | format(cost)) if cost > 0 else '—' }} |
+              {% endfor %}
+              {% if is_state('input_boolean.energy_yoy_archive_seeded', 'on') %}
+              Archive initialization: complete.
+              {% else %}
+              Archive initialization: pending; archived values may be incomplete.
+              {% endif %}
+      - type: grid
+        title: Consumption timing and load profile
+        cards:
+          - type: statistics-graph
+            title: Daily electricity consumption · last 30 days
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_electricity_total
+                name: Electricity · kWh
+          - type: statistics-graph
+            title: Electricity use by hour · last 7 days
+            chart_type: bar
+            period: hour
+            days_to_show: 7
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_electricity_total
+                name: Electricity · kWh
+          - type: statistics-graph
+            title: Electricity by tariff · monthly · last 12 months
+            chart_type: bar-stack
+            period: month
+            days_to_show: 365
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_mini_energy_consumed_tariff_1
+                name: T1
+              - entity: sensor.slimmelezer_mini_energy_consumed_tariff_2
+                name: T2
+          - type: history-graph
+            title: Live grid power · last 24 hours
+            hours_to_show: 24
+            refresh_interval: 60
+            entities:
+              - entity: sensor.slimmelezer_mini_power_consumed
+                name: Grid power · W
+          - type: markdown
+            content: |
+              **How to use these records**
+
+              - The monthly charts establish seasonal electricity and gas demand.
+              - The daily and hourly charts show when electricity is used, which helps estimate how much solar can be consumed directly and how much storage may be useful.
+              - The live power trace shows recent demand peaks, which help assess battery inverter power.
+
+              Home Assistant's long-term statistics provide hourly/monthly history. The live power trace is recent history, not a year-long 15-minute load archive. No new sensors or integrations are required for this view.
