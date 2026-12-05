@@ -64,6 +64,9 @@ input_boolean:
     icon: mdi:shower
 
 
+  solar_energy_15min_baseline_initialized:
+    name: Solar electricity 15-minute baseline initialized
+    icon: mdi:database-check
   thermostat_schedule_times_initialized:
     name: Thermostat schedule default times initialized
     icon: mdi:calendar-check
@@ -152,6 +155,11 @@ input_text:
     max: 100
     mode: text
     initial: sensor.meter_7376_temperature
+  solar_energy_15min_last_quality:
+    name: Solar electricity archive last sample quality
+    max: 100
+    mode: text
+    initial: Waiting for initial meter baseline
 input_datetime:
   energy_manual_activity_started_at:
     name: Manual activity started at
@@ -189,6 +197,10 @@ input_datetime:
   thermostat_boost_window_end:
     name: Thermostat bedroom boost end time
     has_date: false
+    has_time: true
+  solar_energy_15min_last_sample_at:
+    name: Solar electricity archive last sample time
+    has_date: true
     has_time: true
 
 input_number:
@@ -242,6 +254,27 @@ input_number:
     max: 180
     step: 5
     initial: 60
+    mode: box
+    unit_of_measurement: min
+  solar_energy_15min_last_meter_kwh:
+    name: Solar electricity archive previous cumulative meter
+    min: 0
+    max: 10000000
+    step: 0.001
+    mode: box
+    unit_of_measurement: kWh
+  solar_energy_15min_last_interval_kwh:
+    name: Solar electricity archive last interval use
+    min: 0
+    max: 100
+    step: 0.0001
+    mode: box
+    unit_of_measurement: kWh
+  solar_energy_15min_last_duration_min:
+    name: Solar electricity archive last interval duration
+    min: 0
+    max: 100000
+    step: 0.1
     mode: box
     unit_of_measurement: min
   energy_manual_start_gas_m3:
@@ -3811,6 +3844,125 @@ automation:
                 data:
                   temperature: "{{ effective_target }}"
 
+
+  - id: solar_energy_log_electricity_15min
+    alias: Solar energy - Log household electricity every 15 minutes
+    description: >-
+      Writes only the difference in the cumulative SlimmeLezer electricity meter
+      to a dedicated CSV. The previous meter value and timestamp are stored in
+      persistent helpers. Longer intervals are recorded with a gap quality flag.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: "{{ is_number(states('sensor.slimmelezer_electricity_total')) }}"
+    actions:
+      - variables:
+          current_meter: "{{ states('sensor.slimmelezer_electricity_total') | float(0) }}"
+          previous_meter: "{{ states('input_number.solar_energy_15min_last_meter_kwh') | float(0) }}"
+          previous_sample: "{{ states('input_datetime.solar_energy_15min_last_sample_at') }}"
+          previous_sample_ts: "{{ as_timestamp(previous_sample, default=0) | float(0) }}"
+          elapsed_seconds: "{{ (as_timestamp(now()) - (previous_sample_ts | float(0))) | int(0) }}"
+          has_baseline: >-
+            {{ is_state('input_boolean.solar_energy_15min_baseline_initialized', 'on')
+               and is_number(states('input_number.solar_energy_15min_last_meter_kwh'))
+               and (previous_sample_ts | float(0)) > 0 }}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ not has_baseline }}"
+            sequence:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_meter_kwh
+                data:
+                  value: "{{ current_meter }}"
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.solar_energy_15min_last_sample_at
+                data:
+                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_interval_kwh
+                data:
+                  value: 0
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_duration_min
+                data:
+                  value: 0
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.solar_energy_15min_last_quality
+                data:
+                  value: Baseline initialized; first interval pending
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.solar_energy_15min_baseline_initialized
+          - conditions:
+              - condition: template
+                value_template: "{{ has_baseline and elapsed_seconds >= 60 }}"
+            sequence:
+              - action: shell_command.solar_energy_append_15min
+                data:
+                  current_meter_kwh: "{{ current_meter | round(3) }}"
+                  previous_meter_kwh: "{{ previous_meter | round(3) }}"
+                  interval_start: "{{ previous_sample }}"
+                  interval_end: "{{ now().isoformat() }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_meter_kwh
+                data:
+                  value: "{{ current_meter }}"
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.solar_energy_15min_last_sample_at
+                data:
+                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_interval_kwh
+                data:
+                  value: >-
+                    {{ [current_meter - previous_meter, 0] | max
+                       if current_meter >= previous_meter - 0.001 else 0 }}
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solar_energy_15min_last_duration_min
+                data:
+                  value: "{{ (elapsed_seconds / 60) | round(1) }}"
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.solar_energy_15min_last_quality
+                data:
+                  value: >-
+                    {{ 'Meter reset; interval excluded'
+                       if current_meter < previous_meter - 0.001
+                       else ('Gap recorded; actual duration retained'
+                         if elapsed_seconds > 1200 else 'OK') }}
+  - id: solar_energy_prune_electricity_archive_weekly
+    alias: Solar energy - Keep only the latest 365 days of 15-minute data
+    description: Removes CSV rows older than 365 days once per week. Does not affect Recorder history.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "03:17:00"
+    conditions:
+      - condition: time
+        weekday:
+          - sun
+      - condition: state
+        entity_id: input_boolean.solar_energy_15min_baseline_initialized
+        state: "on"
+    actions:
+      - action: shell_command.solar_energy_prune_15min
+
 sensor:
   - platform: history_stats
     name: Energy Heating Hours Today
@@ -4228,3 +4380,15 @@ utility_meter:
     cycle: weekly
     periodically_resetting: true
     always_available: true
+
+# ------------------------------------------------------------
+# DEDICATED SOLAR ELECTRICITY CSV LOGGER
+# Script is copied to /config/solar_energy_logger.py.
+# It writes only the household electricity interval archive.
+# ------------------------------------------------------------
+shell_command:
+  solar_energy_append_15min: >-
+    python3 /config/solar_energy_logger.py append
+    "{{ current_meter_kwh }}" "{{ previous_meter_kwh }}"
+    "{{ interval_start }}" "{{ interval_end }}"
+  solar_energy_prune_15min: python3 /config/solar_energy_logger.py prune
