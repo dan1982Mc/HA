@@ -270,8 +270,8 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         for name in expected_minutes
     }
 
-    # Keep the latest 30 complete daily profiles for the dashboard's stacked chart.
-    # Overnight usage is assigned to the date on which the overnight period ends.
+    # Daily values for the separate "Daily electricity consumption" dashboard chart.
+    # Overnight usage belongs to the date on which the overnight period ends.
     daily_profile = []
     for date in complete_dates[-30:]:
         periods = daily[date]
