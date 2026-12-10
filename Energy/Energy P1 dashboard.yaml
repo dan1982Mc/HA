@@ -1919,7 +1919,7 @@ views:
                     bar: |
                       [[[
                         const sensor = states['sensor.solar_electricity_time_of_day_averages'];
-                      const amount = Number(sensor?.attributes?.daytime_kwh_per_day);
+                        const amount = Number(sensor?.attributes?.daytime_kwh_per_day);
                         const total = Number(sensor?.attributes?.total_kwh_per_day);
                         const share = total > 0 ? amount / total * 100 : NaN;
                         if (!Number.isFinite(share)) return '';
