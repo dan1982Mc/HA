@@ -4542,3 +4542,6 @@ command_line:
         - daily_profile
         - first_date
         - last_date
+
+# Import the retained solar CSV profile as native stacked-chart statistics.
+solar_energy: {}
