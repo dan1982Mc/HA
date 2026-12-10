@@ -129,9 +129,10 @@ async def _import_profile(hass: HomeAssistant, profile: object) -> None:
         return
 
     integration_data["last_digest"] = digest
-    _LOGGER.debug(
-        "Queued native solar statistics for %s complete days",
+    _LOGGER.info(
+        "Queued native solar statistics for %s complete days across %s periods",
         len(profile),
+        len(PERIODS),
     )
 
 
@@ -147,15 +148,20 @@ def _source_changed(hass: HomeAssistant, event: Event) -> None:
     """Import when the command-line sensor publishes a new daily profile."""
     new_state = event.data.get("new_state")
     if new_state is not None:
-        hass.async_create_task(
-            _import_profile(hass, new_state.attributes.get(PROFILE_ATTRIBUTE))
+        # State listeners may be invoked from a worker thread by command_line.
+        # HomeAssistant.add_job is thread-safe and schedules this coroutine
+        # on the event loop before it calls Recorder's async statistics API.
+        hass.add_job(
+            _import_profile,
+            hass,
+            new_state.attributes.get(PROFILE_ATTRIBUTE),
         )
 
 
 @callback
 def _scheduled_refresh(hass: HomeAssistant, _now: datetime) -> None:
     """Retry after startup and periodically; unchanged profiles are skipped."""
-    hass.async_create_task(_import_current_profile(hass))
+    hass.add_job(_import_current_profile, hass)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -175,7 +181,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     unsubscribe_startup = async_call_later(
         hass,
         30,
-        lambda _now: hass.async_create_task(_import_current_profile(hass)),
+        lambda _now: hass.add_job(_import_current_profile, hass),
     )
 
     hass.data[DOMAIN]["unsubscribers"] = [
