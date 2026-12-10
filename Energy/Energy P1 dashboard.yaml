@@ -1858,13 +1858,12 @@ views:
         title: Annual and seasonal record
         cards:
           - type: custom:button-card
-            entity: sensor.energy_electricity_total_energy_year
+            entity: sensor.solar_electricity_time_of_day_averages
             name: PV panels & battery · live sizing estimate
             show_icon: false
             show_state: false
             show_label: false
             triggers_update:
-              - sensor.energy_electricity_total_energy_year
               - sensor.solar_electricity_time_of_day_averages
             custom_fields:
               sizing: |
