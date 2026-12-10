@@ -1954,11 +1954,16 @@ views:
                   const archiveNote = completeDays > 0
                     ? 'Based on ' + completeDays + ' complete days of 15-minute readings' + (firstDate && lastDate ? ' · ' + firstDate + ' to ' + lastDate : '') + '.'
                     : '';
+                  const hasRecentComparison = (Number.isFinite(electricityCoverage) && electricityCoverage >= 29.5) ||
+                    (Number.isFinite(gasCoverage) && gasCoverage >= 29.5);
+                  const energyLegend = hasRecentComparison
+                    ? 'Fill = energy-year average · thin marker = last 30-day average.'
+                    : 'Bars show the energy-year daily averages. The 30-day comparison appears once enough meter history is available.';
                   return '<div style="width:100%;text-align:left;">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin:0 0 4px;">Energy year · average per day since 1 July</div>' +
                     energyRow('Electricity', electricityDaily, recentElectricity, electricityCoverage, 'kWh') +
                     energyRow('Gas', gasDaily, recentGas, gasCoverage, 'm³') +
-                    '<div style="font-size:11px;color:var(--secondary-text-color);margin:-4px 0 14px;">Fill = energy-year average · thin marker = last 30-day average.</div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);margin:-4px 0 14px;">' + energyLegend + '</div>' +
                     '<div style="font-size:12px;font-weight:700;margin:4px 0 2px;">Electricity use by time of day</div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:6px;">' + archiveNote + '</div>' +
                     periodRows + '</div>';
