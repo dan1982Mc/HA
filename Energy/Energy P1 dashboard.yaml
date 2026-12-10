@@ -2149,15 +2149,9 @@ views:
             stat_types:
               - change
             entities:
-              - entity: solar_energy:daytime
-                name: Daytime · 08:00–18:00
-                color: "#3996C8"
-              - entity: solar_energy:evening
-                name: Evening · 18:00–21:00
-                color: "#E0A14B"
-              - entity: solar_energy:overnight
-                name: Overnight · 21:00–08:00
-                color: "#8E79B8"
+              - solar_energy:daytime
+              - solar_energy:evening
+              - solar_energy:overnight
           - type: statistics-graph
             title: Electricity use by hour · last 7 days
             chart_type: bar
