@@ -2042,19 +2042,6 @@ views:
                       '<div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div>' + markerHtml + '</div>' +
                       '<div style="font-size:11px;color:var(--secondary-text-color);margin-top:4px;">' + deltaText(current, recent, coverage, unit) + '</div></div>';
                   };
-                  const timeRow = (label, amount, share) => {
-                    if (!Number.isFinite(amount) || !Number.isFinite(share)) return '';
-                    const width = Math.max(0, Math.min(100, share));
-                    return '<div style="margin:10px 0 12px;">' +
-                      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;font-size:13px;">' +
-                      '<strong>' + label + '</strong><span style="white-space:nowrap;font-weight:700;">' + fmt(amount, 2) + ' kWh/day · ' + fmt(share, 0) + '%</span></div>' +
-                      '<div style="height:10px;width:100%;background:var(--secondary-background-color);border-radius:999px;overflow:hidden;">' +
-                      '<div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div></div></div>';
-                  };
-                  const periodRows = completeDays > 0
-                    ? timeRow('Evening · 18:00–21:00', attr('evening_kwh_per_day'), attr('evening_share_percent')) +
-                      timeRow('Overnight · 21:00–08:00', attr('overnight_kwh_per_day'), attr('overnight_share_percent'))
-                    : '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:8px;">Waiting for the first complete day of 15-minute readings. Days with missing intervals are excluded.</div>';
                   const firstDate = profile?.attributes?.first_date;
                   const lastDate = profile?.attributes?.last_date;
                   const archiveNote = completeDays > 0
