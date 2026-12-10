@@ -142,7 +142,7 @@ def prune_old_rows() -> None:
 
 
 def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
-    """Return average daily use for the three local-time periods.
+    """Return daily averages for top-level periods and daytime sub-periods.
 
     Only complete days are included. Each period must have at least 98% of
     its expected duration recorded in quality='ok' intervals. This excludes
