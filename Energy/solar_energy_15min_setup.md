@@ -37,3 +37,15 @@ No File integration, Recorder allowlist, extra database, or global Recorder rete
 ## Dashboard checks
 
 The Solar & battery view shows whether a baseline has been initialized, the last successful sample time, the last interval's kWh and duration, and its quality result.
+
+## Time-of-day averages
+
+The Solar & battery dashboard also shows average daily electricity use in three local-time periods:
+
+- Daytime: 08:00–18:00
+- Evening: 18:00–21:00
+- Overnight: 21:00–08:00
+
+The updated Python logger provides a read-only `summary` command. A Home Assistant command-line sensor runs it every 15 minutes and exposes the three averages and their shares of the daily total. Averages use only complete days from the dedicated CSV; each period must have at least 98% of its expected duration in valid `ok` intervals. Partial days and days affected by missing intervals or meter resets are excluded. The displayed date range and number of complete days make the available sample period visible.
+
+The first time-of-day averages appear after the archive contains at least one complete day. No historical 15-minute readings are backfilled.
