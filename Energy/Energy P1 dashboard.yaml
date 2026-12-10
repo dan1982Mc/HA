@@ -2097,25 +2097,15 @@ views:
                   - justify-self: stretch
                   - align-self: stretch
           - type: statistics-graph
-            title: Electricity consumption · monthly · last 5 years
+            title: Electricity consumption · monthly · last 12 months
             chart_type: bar
             period: month
-            days_to_show: 1825
+            days_to_show: 365
             stat_types:
               - change
             entities:
               - entity: sensor.slimmelezer_electricity_total
                 name: Electricity · kWh
-          - type: statistics-graph
-            title: Gas consumption · monthly · last 5 years
-            chart_type: bar
-            period: month
-            days_to_show: 1825
-            stat_types:
-              - change
-            entities:
-              - entity: sensor.slimmelezer_mini_gas_consumed
-                name: Gas · m³
           - type: markdown
             title: Completed monthly archive
             content: |
