@@ -165,6 +165,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "overnight_share_percent": None,
         "first_date": None,
         "last_date": None,
+        "daily_profile": [],
     }
     if not path.exists() or path.stat().st_size == 0:
         return result
@@ -268,6 +269,25 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         name: sum(daily[date][name]["kwh"] for date in complete_dates) / len(complete_dates)
         for name in expected_minutes
     }
+
+    # Keep the latest 30 complete daily profiles for the dashboard's stacked chart.
+    # Overnight usage is assigned to the date on which the overnight period ends.
+    daily_profile = []
+    for date in complete_dates[-30:]:
+        periods = daily[date]
+        daytime = periods["daytime"]["kwh"]
+        evening = periods["evening"]["kwh"]
+        overnight = periods["overnight"]["kwh"]
+        daily_profile.append(
+            {
+                "date": date.isoformat(),
+                "daytime_kwh": round(daytime, 3),
+                "evening_kwh": round(evening, 3),
+                "overnight_kwh": round(overnight, 3),
+                "total_kwh": round(daytime + evening + overnight, 3),
+            }
+        )
+
     # Count the three top-level periods only; daytime sub-periods are
     # a breakdown of daytime and must not be added again to the daily total.
     total_average = averages["daytime"] + averages["evening"] + averages["overnight"]
@@ -296,6 +316,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             if total_average > 0 else 0.0,
             "first_date": complete_dates[0].isoformat(),
             "last_date": complete_dates[-1].isoformat(),
+            "daily_profile": daily_profile,
         }
     )
     return result
