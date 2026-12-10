@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 import csv
+import json
 import os
 import sys
 import tempfile
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 ARCHIVE_DIR = Path("/config/solar_energy")
@@ -139,16 +140,133 @@ def prune_old_rows() -> None:
     print(f"Pruned {removed} rows older than {RETENTION_DAYS} days; retained {len(kept_rows)}")
 
 
+
+def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
+    """Return average daily use for the three local-time periods.
+
+    Only complete days are included. Each period must have at least 98% of
+    its expected duration recorded in quality='ok' intervals. This excludes
+    partial days and days affected by meter resets or missing samples.
+    """
+    result: dict[str, object] = {
+        "complete_days": 0,
+        "daytime_kwh_per_day": None,
+        "evening_kwh_per_day": None,
+        "overnight_kwh_per_day": None,
+        "total_kwh_per_day": None,
+        "daytime_share_percent": None,
+        "evening_share_percent": None,
+        "overnight_share_percent": None,
+        "first_date": None,
+        "last_date": None,
+    }
+    if not path.exists() or path.stat().st_size == 0:
+        return result
+
+    expected_minutes = {
+        "daytime": 10 * 60,    # 08:00–18:00
+        "evening": 3 * 60,     # 18:00–21:00
+        "overnight": 11 * 60,  # 21:00–08:00
+    }
+    daily: dict[object, dict[str, dict[str, float]]] = {}
+
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != FIELDNAMES:
+            raise ValueError("Archive header does not match the expected schema")
+
+        for row in reader:
+            if row.get("quality") != "ok":
+                continue
+            try:
+                start = parse_datetime(row["interval_start"])
+                end = parse_datetime(row["interval_end"])
+                consumption = float(row["consumption_kwh"])
+                duration_minutes = (end - start).total_seconds() / 60
+            except (TypeError, ValueError, KeyError):
+                continue
+
+            if duration_minutes <= 0 or duration_minutes > 20 or consumption < 0:
+                continue
+
+            local_start = start.astimezone()
+            clock = local_start.time().replace(tzinfo=None)
+
+            if time(8, 0) <= clock < time(18, 0):
+                period = "daytime"
+                period_date = local_start.date()
+            elif time(18, 0) <= clock < time(21, 0):
+                period = "evening"
+                period_date = local_start.date()
+            elif clock >= time(21, 0):
+                period = "overnight"
+                period_date = local_start.date() + timedelta(days=1)
+            else:
+                period = "overnight"
+                period_date = local_start.date()
+
+            day = daily.setdefault(
+                period_date,
+                {
+                    name: {"kwh": 0.0, "minutes": 0.0}
+                    for name in expected_minutes
+                },
+            )
+            day[period]["kwh"] += consumption
+            day[period]["minutes"] += duration_minutes
+
+    complete_dates = [
+        date
+        for date, periods in daily.items()
+        if all(
+            periods[name]["minutes"] >= expected * 0.98
+            for name, expected in expected_minutes.items()
+        )
+    ]
+    complete_dates.sort()
+
+    if not complete_dates:
+        return result
+
+    averages = {
+        name: sum(daily[date][name]["kwh"] for date in complete_dates) / len(complete_dates)
+        for name in expected_minutes
+    }
+    total_average = sum(averages.values())
+
+    result.update(
+        {
+            "complete_days": len(complete_dates),
+            "daytime_kwh_per_day": round(averages["daytime"], 3),
+            "evening_kwh_per_day": round(averages["evening"], 3),
+            "overnight_kwh_per_day": round(averages["overnight"], 3),
+            "total_kwh_per_day": round(total_average, 3),
+            "daytime_share_percent": round(averages["daytime"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
+            "evening_share_percent": round(averages["evening"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
+            "overnight_share_percent": round(averages["overnight"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
+            "first_date": complete_dates[0].isoformat(),
+            "last_date": complete_dates[-1].isoformat(),
+        }
+    )
+    return result
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[1] == "prune":
         prune_old_rows()
+        return 0
+    if len(argv) == 2 and argv[1] == "summary":
+        print(json.dumps(summarise_archive(), separators=(",", ":"), allow_nan=False))
         return 0
     if len(argv) == 6 and argv[1] == "append":
         append_row(argv[2], argv[3], argv[4], argv[5])
         return 0
     print(
         "Usage: solar_energy_logger.py append CURRENT_KWH PREVIOUS_KWH START_ISO END_ISO\n"
-        "       solar_energy_logger.py prune",
+        "       solar_energy_logger.py prune\n"
+        "       solar_energy_logger.py summary",
         file=sys.stderr,
     )
     return 2
