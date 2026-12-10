@@ -1892,6 +1892,43 @@ views:
               | Gas | {{ (gas / elapsed_days) | round(2) }} m³/day |
 
               These are averages since 1 July, not a full-year forecast; seasonal heating and hot-water use can make a simple annual projection misleading.
+
+              ## Average daily electricity by time of day
+
+              {% set profile_sensor = 'sensor.solar_electricity_time_of_day_averages' %}
+              {% set complete_days = states(profile_sensor) | int(0) %}
+              {% if complete_days > 0 %}
+              {% set daytime = state_attr(profile_sensor, 'daytime_kwh_per_day') | float(0) %}
+              {% set evening = state_attr(profile_sensor, 'evening_kwh_per_day') | float(0) %}
+              {% set overnight = state_attr(profile_sensor, 'overnight_kwh_per_day') | float(0) %}
+              {% set daytime_share = state_attr(profile_sensor, 'daytime_share_percent') | float(0) %}
+              {% set evening_share = state_attr(profile_sensor, 'evening_share_percent') | float(0) %}
+              {% set overnight_share = state_attr(profile_sensor, 'overnight_share_percent') | float(0) %}
+              {% set first_date = state_attr(profile_sensor, 'first_date') %}
+              {% set last_date = state_attr(profile_sensor, 'last_date') %}
+              <div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:12px;">
+                Average based on {{ complete_days }} complete days of 15-minute readings{% if first_date and last_date %} · {{ first_date }} to {{ last_date }}{% endif %}.
+              </div>
+              {% for label, amount, share in [
+                ('Daytime · 08:00–18:00', daytime, daytime_share),
+                ('Evening · 18:00–21:00', evening, evening_share),
+                ('Overnight · 21:00–08:00', overnight, overnight_share)
+              ] %}
+              <div style="margin:10px 0 12px;">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;font-size:13px;">
+                  <strong>{{ label }}</strong>
+                  <span style="white-space:nowrap;font-weight:600;">{{ '%.2f kWh · %.0f%%' | format(amount, share) }}</span>
+                </div>
+                <div style="height:10px;width:100%;background:var(--secondary-background-color);border-radius:999px;overflow:hidden;">
+                  <div style="height:10px;width:{{ [share, 100] | min | round(1) }}%;background:#3996C8;border-radius:999px;"></div>
+                </div>
+              </div>
+              {% endfor %}
+              {% else %}
+              <div style="font-size:12px;color:var(--secondary-text-color);">
+                Waiting for the first complete day of 15-minute readings. Days with missing intervals are excluded from these averages.
+              </div>
+              {% endif %}
           - type: statistics-graph
             title: Electricity consumption · monthly · last 5 years
             chart_type: bar
