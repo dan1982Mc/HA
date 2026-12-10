@@ -4066,6 +4066,7 @@ automation:
                   entity_id: input_number.energy_rolling_30d_electricity_coverage_days
                 data:
                   value: "{{ electricity_coverage_days }}"
+      - choose:
           - conditions:
               - condition: template
                 value_template: "{{ gas_coverage_days | float(0) >= 29.5 and gas_points | count >= 700 }}"
