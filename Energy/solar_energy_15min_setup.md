@@ -53,3 +53,13 @@ The first time-of-day averages appear after the archive contains at least one co
 ## Rolling 30-day comparison
 
 The Solar & battery dashboard compares the energy-year daily electricity and gas averages with a rolling 30-day daily average. A package automation requests the retained hourly long-term statistics for the two cumulative meter entities and updates helper values once per hour. This uses Home Assistant's existing hourly statistics rather than extending raw Recorder history. The comparison is shown only when the returned statistics cover at least 29.5 days and include at least 706 hourly records.
+
+## Daytime pop-up breakdown
+
+Clicking the main daytime row (08:00–18:00) opens a pop-up with three sub-period averages calculated from the same 15-minute CSV archive:
+
+- Morning: 08:00–10:00
+- Main solar window: 10:00–16:00
+- Late afternoon: 16:00–18:00
+
+The pop-up reports average kWh per day and each sub-period's share of daytime consumption. It uses the same complete-day filter as the main daytime, evening and overnight averages.
