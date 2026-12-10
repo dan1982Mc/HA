@@ -2140,16 +2140,129 @@ views:
       - type: grid
         title: Consumption timing and load profile
         cards:
-          - type: statistics-graph
-            title: Daily electricity consumption · last 30 days
-            chart_type: bar
-            period: day
-            days_to_show: 30
-            stat_types:
-              - change
-            entities:
-              - entity: sensor.slimmelezer_electricity_total
-                name: Electricity · kWh
+          - type: custom:button-card
+            entity: sensor.solar_electricity_time_of_day_averages
+            name: Daily electricity consumption by time of day · last 30 days
+            show_icon: false
+            show_state: false
+            show_label: false
+            triggers_update:
+              - sensor.solar_electricity_time_of_day_averages
+            custom_fields:
+              chart: |
+                [[[
+                  const sensor = states['sensor.solar_electricity_time_of_day_averages'];
+                  const raw = sensor?.attributes?.daily_profile;
+                  const profile = Array.isArray(raw) ? raw.slice(-30) : [];
+                  const valid = profile.map(item => ({
+                    date: String(item.date || ''),
+                    daytime: Number(item.daytime_kwh),
+                    evening: Number(item.evening_kwh),
+                    overnight: Number(item.overnight_kwh)
+                  })).filter(item =>
+                    item.date &&
+                    Number.isFinite(item.daytime) &&
+                    Number.isFinite(item.evening) &&
+                    Number.isFinite(item.overnight)
+                  );
+
+                  if (!valid.length) {
+                    return '<div style="padding:18px 4px;color:var(--secondary-text-color);font-size:13px;">Waiting for complete days in the 15-minute electricity archive.</div>';
+                  }
+
+                  const colors = {
+                    daytime: '#3996C8',
+                    evening: '#E0A14B',
+                    overnight: '#8E79B8'
+                  };
+                  const width = 900;
+                  const height = 258;
+                  const left = 48;
+                  const right = 12;
+                  const top = 18;
+                  const bottom = 205;
+                  const plotWidth = width - left - right;
+                  const plotHeight = bottom - top;
+                  const totals = valid.map(item => item.daytime + item.evening + item.overnight);
+                  const peak = Math.max(...totals, 0.5);
+                  const maxValue = Math.max(1, Math.ceil(peak * 1.12 * 2) / 2);
+                  const y = value => bottom - (value / maxValue) * plotHeight;
+                  const fmt = value => value.toFixed(2);
+                  const tickValues = [0, maxValue / 2, maxValue];
+
+                  const grid = tickValues.map(value => {
+                    const yy = y(value);
+                    const label = Number.isInteger(value) ? String(value) : value.toFixed(1);
+                    return '<g>' +
+                      '<line x1="' + left + '" y1="' + yy.toFixed(1) + '" x2="' + (width - right) + '" y2="' + yy.toFixed(1) + '" stroke="var(--divider-color, rgba(127,127,127,0.28))" stroke-width="1"/>' +
+                      '<text x="' + (left - 9) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="var(--secondary-text-color)">' + label + '</text>' +
+                    '</g>';
+                  }).join('');
+
+                  const slot = plotWidth / valid.length;
+                  const barWidth = Math.max(3, Math.min(20, slot * 0.64));
+                  const bars = valid.map((item, index) => {
+                    const x = left + index * slot + (slot - barWidth) / 2;
+                    const dayHeight = (item.daytime / maxValue) * plotHeight;
+                    const eveningHeight = (item.evening / maxValue) * plotHeight;
+                    const overnightHeight = (item.overnight / maxValue) * plotHeight;
+                    const dayY = bottom - dayHeight;
+                    const eveningY = dayY - eveningHeight;
+                    const overnightY = eveningY - overnightHeight;
+                    const title = item.date +
+                      ' | Daytime 08:00–18:00: ' + fmt(item.daytime) + ' kWh' +
+                      ' | Evening 18:00–21:00: ' + fmt(item.evening) + ' kWh' +
+                      ' | Overnight 21:00–08:00: ' + fmt(item.overnight) + ' kWh' +
+                      ' | Total: ' + fmt(item.daytime + item.evening + item.overnight) + ' kWh';
+                    return '<g>' +
+                      '<title>' + title + '</title>' +
+                      '<rect x="' + x.toFixed(1) + '" y="' + dayY.toFixed(1) + '" width="' + barWidth.toFixed(1) + '" height="' + Math.max(0, dayHeight).toFixed(1) + '" fill="' + colors.daytime + '"/>' +
+                      '<rect x="' + x.toFixed(1) + '" y="' + eveningY.toFixed(1) + '" width="' + barWidth.toFixed(1) + '" height="' + Math.max(0, eveningHeight).toFixed(1) + '" fill="' + colors.evening + '"/>' +
+                      '<rect x="' + x.toFixed(1) + '" y="' + overnightY.toFixed(1) + '" width="' + barWidth.toFixed(1) + '" height="' + Math.max(0, overnightHeight).toFixed(1) + '" fill="' + colors.overnight + '"/>' +
+                    '</g>';
+                  }).join('');
+
+                  const labels = valid.map((item, index) => {
+                    if (index !== 0 && index !== valid.length - 1 && index % 5 !== 0) return '';
+                    const x = left + index * slot + slot / 2;
+                    const label = item.date.slice(8, 10) + '/' + item.date.slice(5, 7);
+                    return '<text x="' + x.toFixed(1) + '" y="229" text-anchor="middle" font-size="11" fill="var(--secondary-text-color)">' + label + '</text>';
+                  }).join('');
+
+                  const svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Daily electricity consumption stacked by daytime, evening and overnight" style="display:block;width:100%;height:auto;overflow:visible;">' +
+                    '<text x="5" y="12" font-size="11" fill="var(--secondary-text-color)">kWh</text>' +
+                    grid + bars + labels +
+                    '</svg>';
+
+                  const legend =
+                    '<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:2px 0 4px;font-size:12px;color:var(--secondary-text-color);">' +
+                      '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + colors.daytime + ';margin-right:5px;"></span>Daytime · 08:00–18:00</span>' +
+                      '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + colors.evening + ';margin-right:5px;"></span>Evening · 18:00–21:00</span>' +
+                      '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + colors.overnight + ';margin-right:5px;"></span>Overnight · 21:00–08:00</span>' +
+                    '</div>';
+                  const note = '<div style="font-size:11px;color:var(--secondary-text-color);margin:0 0 8px;">Showing ' + valid.length + ' complete days; incomplete days and intervals with gaps or meter resets are excluded. Hover over a bar for its values.</div>';
+                  return '<div style="width:100%;">' + note + svg + legend + '</div>';
+                ]]]
+            styles:
+              card:
+                - border-radius: 14px
+                - padding: 14px 16px
+                - height: auto
+              grid:
+                - grid-template-areas: '"n" "chart"'
+                - grid-template-columns: 1fr
+                - grid-template-rows: min-content min-content
+                - row-gap: 8px
+              name:
+                - justify-self: start
+                - font-size: 15px
+                - font-weight: 700
+                - white-space: normal
+              custom_fields:
+                chart:
+                  - width: 100%
+                  - justify-self: stretch
+                  - align-self: stretch
           - type: statistics-graph
             title: Electricity use by hour · last 7 days
             chart_type: bar
@@ -2160,18 +2273,6 @@ views:
             entities:
               - entity: sensor.slimmelezer_electricity_total
                 name: Electricity · kWh
-          - type: statistics-graph
-            title: Electricity by tariff · monthly · last 5 years
-            chart_type: bar-stack
-            period: month
-            days_to_show: 1825
-            stat_types:
-              - change
-            entities:
-              - entity: sensor.slimmelezer_mini_energy_consumed_tariff_1
-                name: T1
-              - entity: sensor.slimmelezer_mini_energy_consumed_tariff_2
-                name: T2
           - type: history-graph
             title: Live grid power · last 24 hours
             hours_to_show: 24
