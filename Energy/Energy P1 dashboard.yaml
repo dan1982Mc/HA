@@ -1936,9 +1936,9 @@ views:
                             {% set morning = state_attr(entity, 'morning_kwh_per_day') %}
                             {% set solar = state_attr(entity, 'solar_window_kwh_per_day') %}
                             {% set late = state_attr(entity, 'late_afternoon_kwh_per_day') %}
-                            {% set morning_share = state_attr(entity, 'morning_share_daytime_percent') %}
-                            {% set solar_share = state_attr(entity, 'solar_window_share_daytime_percent') %}
-                            {% set late_share = state_attr(entity, 'late_afternoon_share_daytime_percent') %}
+                            {% set morning_share = state_attr(entity, 'morning_share_total_day_percent') %}
+                            {% set solar_share = state_attr(entity, 'solar_window_share_total_day_percent') %}
+                            {% set late_share = state_attr(entity, 'late_afternoon_share_total_day_percent') %}
                             {% set first_date = state_attr(entity, 'first_date') %}
                             {% set last_date = state_attr(entity, 'last_date') %}
                             ## Average daytime electricity use
@@ -1946,14 +1946,14 @@ views:
                             {% if days > 0 %}
                             Based on **{{ days }} complete days** of 15-minute readings{% if first_date and last_date %} ({{ first_date }} to {{ last_date }}){% endif %}.
 
-                            | Period | Average per day | Share of daytime |
+                            | Period | Average per day | Share of total daily use |
                             |---|---:|---:|
                             | 08:00–10:00 · Morning | {{ '%.2f kWh' | format(morning | float(0)) }} | {{ '%.0f%%' | format(morning_share | float(0)) }} |
                             | 10:00–16:00 · Main solar window | {{ '%.2f kWh' | format(solar | float(0)) }} | {{ '%.0f%%' | format(solar_share | float(0)) }} |
                             | 16:00–18:00 · Late afternoon | {{ '%.2f kWh' | format(late | float(0)) }} | {{ '%.0f%%' | format(late_share | float(0)) }} |
-                            | **Total daytime** | **{{ '%.2f kWh' | format((morning | float(0)) + (solar | float(0)) + (late | float(0))) }}** | **100%** |
+                            | **Total daytime · 08:00–18:00** | **{{ '%.2f kWh' | format(state_attr(entity, 'daytime_kwh_per_day') | float(0)) }}** | **{{ '%.0f%%' | format(state_attr(entity, 'daytime_share_percent') | float(0)) }}** |
 
-                            The percentages show how daytime electricity consumption is distributed across these three periods.
+                            The percentages show each period's share of the entire day's electricity consumption. The three daytime rows together equal the daytime share shown in the total row; they do not add up to 100% unless the household uses no electricity outside daytime.
                             {% else %}
                             Waiting for the first complete day of 15-minute readings. Each of the three periods must have at least 98% valid interval coverage.
                             {% endif %}
