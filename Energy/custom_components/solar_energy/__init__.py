@@ -6,14 +6,20 @@ import hashlib
 import json
 import logging
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from math import isfinite
 from zoneinfo import ZoneInfo
 
 import voluptuous as vol
 
-from homeassistant.components.recorder.models import StatisticMeanType
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
 from homeassistant.components.recorder.statistics import async_add_external_statistics
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
@@ -40,10 +46,10 @@ CONFIG_SCHEMA = vol.Schema(
 
 
 def _daily_statistics(
-    profile: list[dict],
+    profile: list[dict[str, Any]],
     value_key: str,
     timezone: ZoneInfo,
-) -> list[dict]:
+) -> list[StatisticData]:
     """Build cumulative daily statistics from complete CSV-profile days."""
     by_date: dict[date, float] = {}
 
@@ -69,7 +75,9 @@ def _daily_statistics(
     # Daily statistics are timestamped at 23:00 local time. That makes each
     # row the final cumulative value for its calendar date, so HA's native
     # daily "change" reduction calculates the day's consumption correctly.
-    statistics = [{"start": baseline_start, "state": 0.0, "sum": 0.0}]
+    statistics: list[StatisticData] = [
+        {"start": baseline_start, "state": 0.0, "sum": 0.0}
+    ]
     cumulative = 0.0
 
     for day in sorted(by_date):
@@ -106,19 +114,16 @@ async def _import_profile(hass: HomeAssistant, profile: object) -> None:
             if not statistics:
                 continue
 
-            async_add_external_statistics(
-                hass,
-                {
-                    "statistic_id": f"{DOMAIN}:{period}",
-                    "source": DOMAIN,
-                    "name": name,
-                    "unit_of_measurement": "kWh",
-                    "unit_class": "energy",
-                    "mean_type": StatisticMeanType.NONE,
-                    "has_sum": True,
-                },
-                statistics,
-            )
+            metadata: StatisticMetaData = {
+                "statistic_id": f"{DOMAIN}:{period}",
+                "source": DOMAIN,
+                "name": name,
+                "unit_of_measurement": "kWh",
+                "unit_class": "energy",
+                "mean_type": StatisticMeanType.NONE,
+                "has_sum": True,
+            }
+            async_add_external_statistics(hass, metadata, statistics)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Unable to import solar daily electricity statistics")
         return
@@ -138,7 +143,7 @@ async def _import_current_profile(hass: HomeAssistant) -> None:
 
 
 @callback
-def _source_changed(hass: HomeAssistant, event) -> None:
+def _source_changed(hass: HomeAssistant, event: Event) -> None:
     """Import when the command-line sensor publishes a new daily profile."""
     new_state = event.data.get("new_state")
     if new_state is not None:
@@ -153,7 +158,7 @@ def _scheduled_refresh(hass: HomeAssistant, _now: datetime) -> None:
     hass.async_create_task(_import_current_profile(hass))
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the YAML-configured solar statistics bridge."""
     hass.data.setdefault(DOMAIN, {"last_digest": None})
 
