@@ -4392,3 +4392,28 @@ shell_command:
     "{{ current_meter_kwh }}" "{{ previous_meter_kwh }}"
     "{{ interval_start }}" "{{ interval_end }}"
   solar_energy_prune_15min: python3 /config/solar_energy_logger.py prune
+
+# ------------------------------------------------------------
+# SOLAR ELECTRICITY TIME-OF-DAY AVERAGES
+# Reads the dedicated CSV and exposes averages for the dashboard.
+# ------------------------------------------------------------
+command_line:
+  - sensor:
+      name: Solar Electricity Time-of-Day Averages
+      unique_id: solar_energy_time_of_day_averages
+      command: "python3 /config/solar_energy_logger.py summary"
+      command_timeout: 30
+      scan_interval: 900
+      unit_of_measurement: days
+      icon: mdi:chart-bar
+      value_template: "{{ value_json.complete_days | int(0) }}"
+      json_attributes:
+        - daytime_kwh_per_day
+        - evening_kwh_per_day
+        - overnight_kwh_per_day
+        - total_kwh_per_day
+        - daytime_share_percent
+        - evening_share_percent
+        - overnight_share_percent
+        - first_date
+        - last_date
