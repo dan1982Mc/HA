@@ -281,12 +281,12 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             "morning_kwh_per_day": round(averages["morning"], 3),
             "solar_window_kwh_per_day": round(averages["solar_window"], 3),
             "late_afternoon_kwh_per_day": round(averages["late_afternoon"], 3),
-            "morning_share_total_day_percent": round(averages["morning"] / averages["daytime"] * 100, 1)
-            if averages["daytime"] > 0 else 0.0,
-            "solar_window_share_total_day_percent": round(averages["solar_window"] / averages["daytime"] * 100, 1)
-            if averages["daytime"] > 0 else 0.0,
-            "late_afternoon_share_total_day_percent": round(averages["late_afternoon"] / averages["daytime"] * 100, 1)
-            if averages["daytime"] > 0 else 0.0,
+            "morning_share_total_day_percent": round(averages["morning"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
+            "solar_window_share_total_day_percent": round(averages["solar_window"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
+            "late_afternoon_share_total_day_percent": round(averages["late_afternoon"] / total_average * 100, 1)
+            if total_average > 0 else 0.0,
             "total_kwh_per_day": round(total_average, 3),
             "daytime_share_percent": round(averages["daytime"] / total_average * 100, 1)
             if total_average > 0 else 0.0,
