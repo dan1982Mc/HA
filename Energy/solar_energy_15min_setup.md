@@ -49,3 +49,7 @@ The Solar & battery dashboard also shows average daily electricity use in three 
 The updated Python logger provides a read-only `summary` command. A Home Assistant command-line sensor runs it every 15 minutes and exposes the three averages and their shares of the daily total. Averages use only complete days from the dedicated CSV; each period must have at least 98% of its expected duration in valid `ok` intervals. Partial days and days affected by missing intervals or meter resets are excluded. The displayed date range and number of complete days make the available sample period visible.
 
 The first time-of-day averages appear after the archive contains at least one complete day. No historical 15-minute readings are backfilled.
+
+## Rolling 30-day comparison
+
+The Solar & battery dashboard compares the energy-year daily electricity and gas averages with a rolling 30-day daily average. A package automation requests the retained hourly long-term statistics for the two cumulative meter entities and updates helper values once per hour. This uses Home Assistant's existing hourly statistics rather than extending raw Recorder history. The comparison is shown only when the returned statistics cover at least 29.5 days and include at least 706 hourly records.
