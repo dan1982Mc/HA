@@ -1894,6 +1894,113 @@ views:
               - input_number.energy_rolling_30d_electricity_coverage_days
               - input_number.energy_rolling_30d_gas_coverage_days
             custom_fields:
+              daytime_row:
+                card:
+                  type: custom:button-card
+                  entity: sensor.solar_electricity_time_of_day_averages
+                  name: Daytime · 08:00–18:00
+                  show_icon: false
+                  show_state: true
+                  show_label: false
+                  triggers_update:
+                    - sensor.solar_electricity_time_of_day_averages
+                  state_display: |
+                    [[[[ 
+                      const amount = Number(entity?.attributes?.daytime_kwh_per_day);
+                      const share = Number(entity?.attributes?.daytime_share_percent);
+                      return Number.isFinite(amount) && Number.isFinite(share)
+                        ? amount.toFixed(2) + ' kWh/day · ' + share.toFixed(0) + '%'
+                        : 'Waiting for complete days';
+                    ]]]]
+                  custom_fields:
+                    bar: |
+                      [[[[ 
+                        const share = Number(entity?.attributes?.daytime_share_percent);
+                        if (!Number.isFinite(share)) return '';
+                        const width = Math.max(0, Math.min(100, share));
+                        return '<div style="height:10px;width:100%;background:var(--secondary-background-color);border-radius:999px;overflow:hidden;"><div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div></div>';
+                      ]]]]
+                  tap_action:
+                    action: fire-dom-event
+                    browser_mod:
+                      service: browser_mod.popup
+                      data:
+                        title: Daytime electricity breakdown
+                        size: normal
+                        content:
+                          type: markdown
+                          content: |
+                            {% set entity = 'sensor.solar_electricity_time_of_day_averages' %}
+                            {% set days = states(entity) | int(0) %}
+                            {% set morning = state_attr(entity, 'morning_kwh_per_day') %}
+                            {% set solar = state_attr(entity, 'solar_window_kwh_per_day') %}
+                            {% set late = state_attr(entity, 'late_afternoon_kwh_per_day') %}
+                            {% set morning_share = state_attr(entity, 'morning_share_daytime_percent') %}
+                            {% set solar_share = state_attr(entity, 'solar_window_share_daytime_percent') %}
+                            {% set late_share = state_attr(entity, 'late_afternoon_share_daytime_percent') %}
+                            {% set first_date = state_attr(entity, 'first_date') %}
+                            {% set last_date = state_attr(entity, 'last_date') %}
+                            ## Average daytime electricity use
+
+                            {% if days > 0 %}
+                            Based on **{{ days }} complete days** of 15-minute readings{% if first_date and last_date %} ({{ first_date }} to {{ last_date }}){% endif %}.
+
+                            | Period | Average per day | Share of daytime |
+                            |---|---:|---:|
+                            | 08:00–10:00 · Morning | {{ '%.2f kWh' | format(morning | float(0)) }} | {{ '%.0f%%' | format(morning_share | float(0)) }} |
+                            | 10:00–16:00 · Main solar window | {{ '%.2f kWh' | format(solar | float(0)) }} | {{ '%.0f%%' | format(solar_share | float(0)) }} |
+                            | 16:00–18:00 · Late afternoon | {{ '%.2f kWh' | format(late | float(0)) }} | {{ '%.0f%%' | format(late_share | float(0)) }} |
+                            | **Total daytime** | **{{ '%.2f kWh' | format((morning | float(0)) + (solar | float(0)) + (late | float(0))) }}** | **100%** |
+
+                            The percentages show how daytime electricity consumption is distributed across these three periods.
+                            {% else %}
+                            Waiting for the first complete day of 15-minute readings. Each of the three periods must have at least 98% valid interval coverage.
+                            {% endif %}
+                  styles:
+                    card:
+                      - background: none
+                      - box-shadow: none
+                      - border: none
+                      - border-radius: 0
+                      - padding: 0
+                      - cursor: pointer
+                    grid:
+                      - grid-template-areas: '"n s" "bar bar"'
+                      - grid-template-columns: minmax(0, 1fr) auto
+                      - grid-template-rows: min-content min-content
+                      - row-gap: 5px
+                      - align-items: center
+                    name:
+                      - justify-self: start
+                      - font-size: 13px
+                      - font-weight: 600
+                      - white-space: normal
+                    state:
+                      - justify-self: end
+                      - font-size: 13px
+                      - font-weight: 700
+                      - white-space: nowrap
+                    custom_fields:
+                      bar:
+                        - width: 100%
+                        - justify-self: stretch
+              later_periods: |
+                [[[ 
+                  const profile = states['sensor.solar_electricity_time_of_day_averages'];
+                  const fmt = (v, d) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : '—';
+                  const row = (label, amount, share) => {
+                    if (!Number.isFinite(Number(amount)) || !Number.isFinite(Number(share))) return '';
+                    const width = Math.max(0, Math.min(100, Number(share)));
+                    return '<div style="margin:10px 0 12px;">' +
+                      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;font-size:13px;">' +
+                      '<strong>' + label + '</strong><span style="white-space:nowrap;font-weight:700;">' + fmt(amount, 2) + ' kWh/day · ' + fmt(share, 0) + '%</span></div>' +
+                      '<div style="height:10px;width:100%;background:var(--secondary-background-color);border-radius:999px;overflow:hidden;">' +
+                      '<div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div></div></div>';
+                  };
+                  if (!profile || Number(profile.state) < 1) return '';
+                  return row('Evening · 18:00–21:00', profile.attributes?.evening_kwh_per_day, profile.attributes?.evening_share_percent) +
+                    row('Overnight · 21:00–08:00', profile.attributes?.overnight_kwh_per_day, profile.attributes?.overnight_share_percent);
+                ]]]
               profile: |
                 [[[
                   const read = (id) => Number(states[id]?.state);
@@ -1945,8 +2052,7 @@ views:
                       '<div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div></div></div>';
                   };
                   const periodRows = completeDays > 0
-                    ? timeRow('Daytime · 08:00–18:00', attr('daytime_kwh_per_day'), attr('daytime_share_percent')) +
-                      timeRow('Evening · 18:00–21:00', attr('evening_kwh_per_day'), attr('evening_share_percent')) +
+                    ? timeRow('Evening · 18:00–21:00', attr('evening_kwh_per_day'), attr('evening_share_percent')) +
                       timeRow('Overnight · 21:00–08:00', attr('overnight_kwh_per_day'), attr('overnight_share_percent'))
                     : '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:8px;">Waiting for the first complete day of 15-minute readings. Days with missing intervals are excluded.</div>';
                   const firstDate = profile?.attributes?.first_date;
@@ -1957,7 +2063,7 @@ views:
                   const hasRecentComparison = (Number.isFinite(electricityCoverage) && electricityCoverage >= 29.5) ||
                     (Number.isFinite(gasCoverage) && gasCoverage >= 29.5);
                   const energyLegend = hasRecentComparison
-                    ? 'Fill = energy-year average · thin marker = last 30-day average.'
+                    ? 'Energy-year average shown by the bar; the thin marker is the rolling 30-day average.'
                     : 'Bars show the energy-year daily averages. The 30-day comparison appears once enough meter history is available.';
                   return '<div style="width:100%;text-align:left;">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin:0 0 4px;">Energy year · average per day since 1 July</div>' +
@@ -1965,8 +2071,7 @@ views:
                     energyRow('Gas', gasDaily, recentGas, gasCoverage, 'm³') +
                     '<div style="font-size:11px;color:var(--secondary-text-color);margin:-4px 0 14px;">' + energyLegend + '</div>' +
                     '<div style="font-size:12px;font-weight:700;margin:4px 0 2px;">Electricity use by time of day</div>' +
-                    '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:6px;">' + archiveNote + '</div>' +
-                    periodRows + '</div>';
+                    '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:6px;">' + archiveNote + '</div></div>';
                 ]]]
             styles:
               card:
@@ -1974,9 +2079,9 @@ views:
                 - padding: 14px 16px
                 - height: auto
               grid:
-                - grid-template-areas: '"n" "profile"'
+                - grid-template-areas: '"n" "profile" "daytime_row" "later_periods"'
                 - grid-template-columns: 1fr
-                - grid-template-rows: min-content min-content
+                - grid-template-rows: min-content min-content min-content min-content
                 - row-gap: 8px
               name:
                 - justify-self: start
@@ -1985,6 +2090,14 @@ views:
                 - white-space: normal
               custom_fields:
                 profile:
+                  - width: 100%
+                  - justify-self: stretch
+                  - align-self: stretch
+                daytime_row:
+                  - width: 100%
+                  - justify-self: stretch
+                  - align-self: stretch
+                later_periods:
                   - width: 100%
                   - justify-self: stretch
                   - align-self: stretch
