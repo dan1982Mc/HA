@@ -62,4 +62,4 @@ Clicking the main daytime row (08:00–18:00) opens a pop-up with three sub-peri
 - Main solar window: 10:00–16:00
 - Late afternoon: 16:00–18:00
 
-The pop-up reports average kWh per day and each sub-period's share of daytime consumption. It uses the same complete-day filter as the main daytime, evening and overnight averages.
+The pop-up reports average kWh per day and each sub-period's share of total daily electricity consumption. The total daytime row shows the combined daytime share of the whole day; it is not shown as 100%. The three daytime sub-period shares therefore add up to the overall daytime percentage, not to 100%. It uses the same complete-day filter as the main daytime, evening and overnight averages.
