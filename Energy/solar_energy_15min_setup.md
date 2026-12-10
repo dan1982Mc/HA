@@ -20,8 +20,9 @@ If Home Assistant is unavailable for longer than 20 minutes, the next row record
 ## Installation
 
 1. Copy `Energy/solar_energy_logger.py` from this repository to `/config/solar_energy_logger.py` in Home Assistant. The script creates `/config/solar_energy/` and the CSV automatically.
-2. Copy the updated `Energy/slimmelezer_habits.yaml` package into the location where the existing Energy package is loaded.
-3. Restart Home Assistant so the new package helpers, automations, and `shell_command` definitions load.
+2. Copy `Energy/custom_components/solar_energy/` to `/config/custom_components/solar_energy/` in Home Assistant.
+3. Copy the updated `Energy/slimmelezer_habits.yaml` package into the location where the existing Energy package is loaded.
+4. Restart Home Assistant so the package and Solar Energy Statistics custom integration load.
 
 No File integration, Recorder allowlist, extra database, or global Recorder retention change is required.
 
@@ -49,6 +50,10 @@ The Solar & battery dashboard also shows average daily electricity use in three 
 The updated Python logger provides a read-only `summary` command. A Home Assistant command-line sensor runs it every 15 minutes and exposes the three averages and their shares of the daily total. Averages use only complete days from the dedicated CSV; each period must have at least 98% of its expected duration in valid `ok` intervals. Partial days and days affected by missing intervals or meter resets are excluded. The displayed date range and number of complete days make the available sample period visible.
 
 The first time-of-day averages appear after the archive contains at least one complete day. No historical 15-minute readings are backfilled.
+
+## Native daily electricity chart
+
+The 30-day `Daily electricity consumption` card uses Home Assistant's native `statistics-graph` card in stacked-bar mode. Its three independently selectable legend series are daytime (08:00–18:00), evening (18:00–21:00), and overnight (21:00–08:00). The custom `solar_energy` integration imports the complete daily profiles exposed by the existing command-line sensor as three external long-term statistic series (`solar_energy:daytime`, `solar_energy:evening`, and `solar_energy:overnight`). It imports only complete days from the dedicated CSV, and reuses the same daily values when a profile is unchanged. The graph displays the latest 30 calendar days. These are three compact statistics series; this does not extend raw Recorder state history or change global Recorder retention.
 
 ## Rolling 30-day comparison
 
