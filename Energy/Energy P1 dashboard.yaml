@@ -1907,8 +1907,9 @@ views:
                     - sensor.solar_electricity_time_of_day_averages
                   state_display: |
                     [[[
-                      const amount = Number(entity?.attributes?.daytime_kwh_per_day);
-                      const total = Number(entity?.attributes?.total_kwh_per_day);
+                      const sensor = states['sensor.solar_electricity_time_of_day_averages'];
+                      const amount = Number(sensor?.attributes?.daytime_kwh_per_day);
+                      const total = Number(sensor?.attributes?.total_kwh_per_day);
                       const share = total > 0 ? amount / total * 100 : NaN;
                       return Number.isFinite(amount) && Number.isFinite(share)
                         ? amount.toFixed(2) + ' kWh/day · ' + share.toFixed(0) + '%'
@@ -1917,8 +1918,9 @@ views:
                   custom_fields:
                     bar: |
                       [[[
-                        const amount = Number(entity?.attributes?.daytime_kwh_per_day);
-                        const total = Number(entity?.attributes?.total_kwh_per_day);
+                        const sensor = states['sensor.solar_electricity_time_of_day_averages'];
+                      const amount = Number(sensor?.attributes?.daytime_kwh_per_day);
+                        const total = Number(sensor?.attributes?.total_kwh_per_day);
                         const share = total > 0 ? amount / total * 100 : NaN;
                         if (!Number.isFinite(share)) return '';
                         const width = Math.max(0, Math.min(100, share));
