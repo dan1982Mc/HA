@@ -50,6 +50,8 @@ The updated Python logger provides a read-only `summary` command. A Home Assista
 
 The first time-of-day averages appear after the archive contains at least one complete day. No historical 15-minute readings are backfilled.
 
+The daily electricity chart also shows the latest 30 complete days as stacked bars. Daytime (08:00–18:00) is at the bottom, evening (18:00–21:00) in the middle, and overnight (21:00–08:00) at the top. Each bar represents one complete day; incomplete days and intervals marked as gaps or meter resets are excluded. The chart uses the `daily_profile` attribute returned by the existing summary command and requires no additional Home Assistant chart integration.
+
 ## Rolling 30-day comparison
 
 The Solar & battery dashboard compares the energy-year daily electricity and gas averages with a rolling 30-day daily average. A package automation requests the retained hourly long-term statistics for the two cumulative meter entities and updates helper values once per hour. This uses Home Assistant's existing hourly statistics rather than extending raw Recorder history. The comparison is shown only when the returned statistics cover at least 29.5 days and include at least 706 hourly records.
