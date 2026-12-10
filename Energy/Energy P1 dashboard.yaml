@@ -1869,17 +1869,11 @@ views:
             custom_fields:
               sizing: |
                 [[[
-                  const electricityYear = Number(states['sensor.energy_electricity_total_energy_year']?.state);
                   const profile = states['sensor.solar_electricity_time_of_day_averages'];
-                  const completeDays = Number(profile?.state) || 0;
-                  const now = new Date();
-                  const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
-                  const elapsedDays = Math.max(1, Math.round(
-                    (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
-                     Date.UTC(startYear, 6, 1)) / 86400000
-                  ) + 1);
-                  const annualKwh = Number.isFinite(electricityYear) && electricityYear > 0
-                    ? electricityYear / elapsedDays * 365 : NaN;
+                  const completeDays = Math.min(365, Math.max(0, Number(profile?.state) || 0));
+                  const averageDailyKwh = Number(profile?.attributes?.total_kwh_per_day);
+                  const annualKwh = completeDays > 0 && Number.isFinite(averageDailyKwh)
+                    ? averageDailyKwh * 365 : NaN;
                   const panelYield = 0.435 * 875;
                   const panelCount = Number.isFinite(annualKwh) ? Math.ceil(annualKwh / panelYield) : NaN;
                   const evening = Number(profile?.attributes?.evening_kwh_per_day);
@@ -1887,8 +1881,22 @@ views:
                   const nightLoad = evening + overnight;
                   const fmt = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '—';
 
+                  const progressHtml = (title, target, description) => {
+                    const progress = Math.min(100, completeDays / target * 100);
+                    const remaining = Math.max(0, target - completeDays);
+                    const status = remaining > 0
+                      ? completeDays + ' / ' + target + ' complete days · ' + remaining + ' remaining'
+                      : target + '+ complete days · enough data gathered';
+                    return '<div style="margin-top:12px;">' +
+                      '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:5px;">' + title + '</div>' +
+                      '<div style="height:7px;width:100%;background:var(--primary-background-color);border-radius:999px;overflow:hidden;">' +
+                      '<div style="height:7px;width:' + progress.toFixed(1) + '%;background:var(--primary-color);border-radius:999px;"></div></div>' +
+                      '<div style="font-size:11px;margin-top:5px;font-weight:600;">' + status + '</div>' +
+                      '<div style="font-size:10px;color:var(--secondary-text-color);margin-top:3px;">' + description + '</div></div>';
+                  };
+
                   let batteryHtml = '';
-                  if (completeDays >= 7 && Number.isFinite(nightLoad) && nightLoad >= 0) {
+                  if (completeDays >= 30 && Number.isFinite(nightLoad) && nightLoad >= 0) {
                     const batteryMin = Math.ceil((nightLoad * 0.70 / 0.90) * 2) / 2;
                     const batteryTarget = Math.ceil((nightLoad * 0.80 / 0.90) * 2) / 2;
                     const batteryMax = Math.ceil((nightLoad * 0.90 / 0.90) * 2) / 2;
@@ -1902,33 +1910,26 @@ views:
                   } else {
                     batteryHtml =
                       '<div style="font-size:16px;font-weight:650;">Building the load profile</div>' +
-                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">' +
-                      completeDays + ' complete days recorded; at least 7 are needed for an initial battery estimate.</div>';
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">The battery estimate appears after 30 complete days.</div>';
                   }
 
-                  const confidence = completeDays >= 30
-                    ? 'Load profile: 30+ complete days'
-                    : completeDays >= 14
-                      ? 'Load profile: 14+ complete days'
-                      : completeDays >= 7
-                        ? 'Load profile: preliminary · ' + completeDays + ' complete days'
-                      : 'Load profile: early estimate · ' + completeDays + ' complete days';
                   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;width:100%;">' +
                     '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Panels for annual energy balance</div>' +
                     '<div style="font-size:28px;font-weight:750;line-height:1.2;">' +
-                    (Number.isFinite(panelCount) ? '≈ ' + panelCount : '—') + ' panels</div>' +
+                    (Number.isFinite(panelCount) ? '≈ ' + panelCount : 'Collecting data') + (Number.isFinite(panelCount) ? ' panels' : '') + '</div>' +
                     '<div style="font-size:12px;margin-top:6px;">Annualised electricity use: <strong>' +
                     fmt(annualKwh, 0) + ' kWh/year</strong></div>' +
-                    '<div style="font-size:11px;color:var(--secondary-text-color);margin-top:5px;">Based on the energy-year meter since 1 July (' +
-                    elapsedDays + ' days).</div></div>' +
+                    progressHtml('Full seasonal PV profile', 365, 'A complete rolling year is needed to include seasonal consumption changes.') +
+                    '</div>' +
                     '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery for evening + overnight</div>' +
-                    batteryHtml + '</div></div>' +
+                    batteryHtml +
+                    progressHtml('Battery load profile', 30, '30 complete days provide the minimum useful household load sample.') +
+                    '</div></div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;margin-top:2px;">' +
-                    '<strong>Assumptions:</strong> 435 Wp per panel and 875 kWh per kWp/year (≈381 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. ' +
-                    confidence + '. Estimates update automatically as the meter and 15-minute archive gain data.</div>' +
-                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">This is a consumption-based starting point, not a final system design: roof area, shading, panel direction/tilt, inverter limits, winter generation and actual solar surplus are not modelled. The panel count is an annual-energy match, not a self-consumption optimum.</div>';
+                    '<strong>Assumptions:</strong> 435 Wp per panel and 875 kWh per kWp/year (≈381 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. The estimates use the complete-day 15-minute archive and update as new data is collected.</div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">Until the counters reach their targets, treat the results as preliminary. The calculation does not model roof geometry, shading, panel direction/tilt, inverter limits, winter generation or actual solar surplus. Panel count is an annual-energy match, not a self-consumption optimum.</div>';
                 ]]]
             styles:
               card:
@@ -1949,13 +1950,6 @@ views:
                 sizing:
                   - width: 100%
                   - justify-self: stretch
-          - type: markdown
-            content: |
-              # Solar & battery planning
-
-              This view builds the household energy baseline for future PV and battery sizing. Monthly and yearly charts use the existing cumulative P1 meter statistics; the monthly archive is saved automatically when each calendar month closes.
-
-              **Electricity** is the main input for PV and battery sizing. **Gas** is retained as a separate heating and hot-water baseline, useful when considering future electrification.
           - type: entities
             title: Current energy-year totals · 1 July to 30 June
             show_header_toggle: false
