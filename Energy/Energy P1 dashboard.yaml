@@ -1895,6 +1895,7 @@ views:
               - input_number.energy_rolling_30d_gas_coverage_days
             custom_fields:
               daytime_row:
+                force_recreate: true
                 card:
                   type: custom:button-card
                   entity: sensor.solar_electricity_time_of_day_averages
@@ -2017,7 +2018,6 @@ views:
                   const gasDaily = Number.isFinite(gasYear) ? gasYear / elapsedDays : NaN;
                   const profile = states['sensor.solar_electricity_time_of_day_averages'];
                   const completeDays = Number(profile?.state) || 0;
-                  const attr = (name) => Number(profile?.attributes?.[name]);
                   const fmt = (value, digits) => Number.isFinite(value) ? value.toFixed(digits) : '—';
                   const deltaText = (current, recent, coverage, unit) => {
                     if (!Number.isFinite(current) || !Number.isFinite(recent) || recent <= 0 || !Number.isFinite(coverage) || coverage < 29.5) {
