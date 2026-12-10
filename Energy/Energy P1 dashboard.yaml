@@ -1857,6 +1857,96 @@ views:
       - type: grid
         title: Annual and seasonal record
         cards:
+          - type: custom:button-card
+            entity: sensor.energy_electricity_total_energy_year
+            name: PV panels & battery · live sizing estimate
+            show_icon: false
+            show_state: false
+            show_label: false
+            triggers_update:
+              - sensor.energy_electricity_total_energy_year
+              - sensor.solar_electricity_time_of_day_averages
+            custom_fields:
+              sizing: |
+                [[[
+                  const electricityYear = Number(states['sensor.energy_electricity_total_energy_year']?.state);
+                  const profile = states['sensor.solar_electricity_time_of_day_averages'];
+                  const completeDays = Number(profile?.state) || 0;
+                  const now = new Date();
+                  const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+                  const elapsedDays = Math.max(1, Math.round(
+                    (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
+                     Date.UTC(startYear, 6, 1)) / 86400000
+                  ) + 1);
+                  const annualKwh = Number.isFinite(electricityYear) && electricityYear > 0
+                    ? electricityYear / elapsedDays * 365 : NaN;
+                  const panelYield = 0.43 * 900;
+                  const panelCount = Number.isFinite(annualKwh) ? Math.ceil(annualKwh / panelYield) : NaN;
+                  const evening = Number(profile?.attributes?.evening_kwh_per_day);
+                  const overnight = Number(profile?.attributes?.overnight_kwh_per_day);
+                  const nightLoad = evening + overnight;
+                  const fmt = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '—';
+
+                  let batteryHtml = '';
+                  if (completeDays >= 3 && Number.isFinite(nightLoad) && nightLoad >= 0) {
+                    const batteryMin = Math.ceil((nightLoad * 0.70 / 0.90) * 2) / 2;
+                    const batteryTarget = Math.ceil((nightLoad * 0.80 / 0.90) * 2) / 2;
+                    const batteryMax = Math.ceil((nightLoad * 0.90 / 0.90) * 2) / 2;
+                    batteryHtml =
+                      '<div style="font-size:25px;font-weight:750;line-height:1.2;">' +
+                      fmt(batteryMin) + '–' + fmt(batteryMax) + ' kWh</div>' +
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">Nominal battery range · target around ' +
+                      fmt(batteryTarget) + ' kWh</div>' +
+                      '<div style="font-size:12px;margin-top:8px;">Measured evening + overnight use: <strong>' +
+                      fmt(nightLoad, 2) + ' kWh/day</strong></div>';
+                  } else {
+                    batteryHtml =
+                      '<div style="font-size:16px;font-weight:650;">Building the load profile</div>' +
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">' +
+                      completeDays + ' complete days recorded; at least 3 are needed for an initial battery estimate.</div>';
+                  }
+
+                  const confidence = completeDays >= 30
+                    ? 'Load profile: 30+ complete days'
+                    : completeDays >= 7
+                      ? 'Load profile: preliminary · ' + completeDays + ' complete days'
+                      : 'Load profile: early estimate · ' + completeDays + ' complete days';
+                  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;width:100%;">' +
+                    '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
+                    '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Panels for annual energy balance</div>' +
+                    '<div style="font-size:28px;font-weight:750;line-height:1.2;">' +
+                    (Number.isFinite(panelCount) ? '≈ ' + panelCount : '—') + ' panels</div>' +
+                    '<div style="font-size:12px;margin-top:6px;">Annualised electricity use: <strong>' +
+                    fmt(annualKwh, 0) + ' kWh/year</strong></div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);margin-top:5px;">Based on the energy-year meter since 1 July (' +
+                    elapsedDays + ' days).</div></div>' +
+                    '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
+                    '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery for evening + overnight</div>' +
+                    batteryHtml + '</div></div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;margin-top:2px;">' +
+                    '<strong>Assumptions:</strong> 430 Wp per panel and 900 kWh per kWp/year (≈387 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. ' +
+                    confidence + '. Estimates update automatically as the meter and 15-minute archive gain data.</div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">This is a consumption-based starting point, not a final system design: roof area, shading, panel direction/tilt, inverter limits, winter generation and actual solar surplus are not modelled. The panel count is an annual-energy match, not a self-consumption optimum.</div>';
+                ]]]
+            styles:
+              card:
+                - border-radius: 14px
+                - padding: 14px 16px
+                - height: auto
+              grid:
+                - grid-template-areas: '"n" "sizing"'
+                - grid-template-columns: 1fr
+                - grid-template-rows: min-content min-content
+                - row-gap: 10px
+              name:
+                - justify-self: start
+                - font-size: 16px
+                - font-weight: 700
+                - white-space: normal
+              custom_fields:
+                sizing:
+                  - width: 100%
+                  - justify-self: stretch
           - type: markdown
             content: |
               # Solar & battery planning
