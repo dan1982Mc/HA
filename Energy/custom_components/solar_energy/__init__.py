@@ -6,8 +6,8 @@ import hashlib
 import json
 import logging
 from datetime import date, datetime, time, timedelta
-from typing import Any
 from math import isfinite
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import voluptuous as vol
@@ -19,12 +19,12 @@ from homeassistant.components.recorder.models import (
 )
 from homeassistant.components.recorder.statistics import async_add_external_statistics
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
     async_track_time_interval,
 )
+from homeassistant.helpers.typing import ConfigType
 
 DOMAIN = "solar_energy"
 SOURCE_ENTITY = "sensor.solar_electricity_time_of_day_averages"
