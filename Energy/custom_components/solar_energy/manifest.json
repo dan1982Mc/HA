@@ -1,9 +1,10 @@
 {
   "domain": "solar_energy",
   "name": "Solar Energy Statistics",
-  "version": "1.0.0",
-  "documentation": "https://github.com/dan1982Mc/HA",
-  "dependencies": ["recorder"],
   "codeowners": ["@dan1982Mc"],
-  "iot_class": "local_push"
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/dan1982Mc/HA/blob/main/Energy/solar_energy_15min_setup.md",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "version": "1.0.0"
 }
