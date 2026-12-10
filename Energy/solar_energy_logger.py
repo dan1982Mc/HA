@@ -153,6 +153,12 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "daytime_kwh_per_day": None,
         "evening_kwh_per_day": None,
         "overnight_kwh_per_day": None,
+        "morning_kwh_per_day": None,
+        "solar_window_kwh_per_day": None,
+        "late_afternoon_kwh_per_day": None,
+        "morning_share_daytime_percent": None,
+        "solar_window_share_daytime_percent": None,
+        "late_afternoon_share_daytime_percent": None,
         "total_kwh_per_day": None,
         "daytime_share_percent": None,
         "evening_share_percent": None,
@@ -164,9 +170,12 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         return result
 
     expected_minutes = {
-        "daytime": 10 * 60,    # 08:00–18:00
-        "evening": 3 * 60,     # 18:00–21:00
-        "overnight": 11 * 60,  # 21:00–08:00
+        "daytime": 10 * 60,       # 08:00–18:00
+        "morning": 2 * 60,        # 08:00–10:00
+        "solar_window": 6 * 60,   # 10:00–16:00
+        "late_afternoon": 2 * 60, # 16:00–18:00
+        "evening": 3 * 60,        # 18:00–21:00
+        "overnight": 11 * 60,     # 21:00–08:00
     }
     daily: dict[object, dict[str, dict[str, float]]] = {}
     first_observed_date = None
@@ -208,18 +217,24 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
 
             clock = local_start.time().replace(tzinfo=None)
 
-            if time(8, 0) <= clock < time(18, 0):
-                period = "daytime"
+            if time(8, 0) <= clock < time(10, 0):
                 period_date = local_start.date()
+                period_names = ("daytime", "morning")
+            elif time(10, 0) <= clock < time(16, 0):
+                period_date = local_start.date()
+                period_names = ("daytime", "solar_window")
+            elif time(16, 0) <= clock < time(18, 0):
+                period_date = local_start.date()
+                period_names = ("daytime", "late_afternoon")
             elif time(18, 0) <= clock < time(21, 0):
-                period = "evening"
                 period_date = local_start.date()
+                period_names = ("evening",)
             elif clock >= time(21, 0):
-                period = "overnight"
                 period_date = local_start.date() + timedelta(days=1)
+                period_names = ("overnight",)
             else:
-                period = "overnight"
                 period_date = local_start.date()
+                period_names = ("overnight",)
 
             day = daily.setdefault(
                 period_date,
@@ -228,8 +243,9 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
                     for name in expected_minutes
                 },
             )
-            day[period]["kwh"] += consumption
-            day[period]["minutes"] += duration_minutes
+            for period in period_names:
+                day[period]["kwh"] += consumption
+                day[period]["minutes"] += duration_minutes
 
     # Consider every calendar date between the first and last archive samples.
     # This ensures an entirely missing day is not silently left out of the average.
@@ -260,6 +276,15 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             "daytime_kwh_per_day": round(averages["daytime"], 3),
             "evening_kwh_per_day": round(averages["evening"], 3),
             "overnight_kwh_per_day": round(averages["overnight"], 3),
+            "morning_kwh_per_day": round(averages["morning"], 3),
+            "solar_window_kwh_per_day": round(averages["solar_window"], 3),
+            "late_afternoon_kwh_per_day": round(averages["late_afternoon"], 3),
+            "morning_share_daytime_percent": round(averages["morning"] / averages["daytime"] * 100, 1)
+            if averages["daytime"] > 0 else 0.0,
+            "solar_window_share_daytime_percent": round(averages["solar_window"] / averages["daytime"] * 100, 1)
+            if averages["daytime"] > 0 else 0.0,
+            "late_afternoon_share_daytime_percent": round(averages["late_afternoon"] / averages["daytime"] * 100, 1)
+            if averages["daytime"] > 0 else 0.0,
             "total_kwh_per_day": round(total_average, 3),
             "daytime_share_percent": round(averages["daytime"] / total_average * 100, 1)
             if total_average > 0 else 0.0,
