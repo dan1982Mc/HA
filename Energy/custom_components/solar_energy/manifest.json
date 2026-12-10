@@ -6,5 +6,6 @@
   "documentation": "https://github.com/dan1982Mc/HA/blob/main/Energy/solar_energy_15min_setup.md",
   "integration_type": "service",
   "iot_class": "calculated",
+  "requirements": [],
   "version": "1.0.0"
 }
