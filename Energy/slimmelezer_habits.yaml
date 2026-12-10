@@ -4539,5 +4539,6 @@ command_line:
         - morning_share_total_day_percent
         - solar_window_share_total_day_percent
         - late_afternoon_share_total_day_percent
+        - daily_profile
         - first_date
         - last_date
