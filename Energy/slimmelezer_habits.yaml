@@ -4028,7 +4028,6 @@ automation:
             {{ rolling_30d_stats.get('statistics', {}).get('sensor.slimmelezer_electricity_total', []) }}
           gas_points: >-
             {{ rolling_30d_stats.get('statistics', {}).get('sensor.slimmelezer_mini_gas_consumed', []) }}
-          window_end_ts: "{{ as_timestamp(window_end) }}"
           electricity_coverage_days: >-
             {% set points = rolling_30d_stats.get('statistics', {}).get('sensor.slimmelezer_electricity_total', []) %}
             {{ ((as_timestamp(window_end) - as_timestamp(points[0].start)) / 86400) | round(2)
@@ -4054,7 +4053,7 @@ automation:
       - choose:
           - conditions:
               - condition: template
-                value_template: "{{ electricity_coverage_days | float(0) >= 29.5 and electricity_points | count >= 700 }}"
+                value_template: "{{ electricity_coverage_days | float(0) >= 29.5 and electricity_points | count >= 706 }}"
             sequence:
               - action: input_number.set_value
                 target:
@@ -4069,7 +4068,7 @@ automation:
       - choose:
           - conditions:
               - condition: template
-                value_template: "{{ gas_coverage_days | float(0) >= 29.5 and gas_points | count >= 700 }}"
+                value_template: "{{ gas_coverage_days | float(0) >= 29.5 and gas_points | count >= 706 }}"
             sequence:
               - action: input_number.set_value
                 target:
