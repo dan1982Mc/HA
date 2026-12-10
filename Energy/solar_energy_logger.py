@@ -268,7 +268,9 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         name: sum(daily[date][name]["kwh"] for date in complete_dates) / len(complete_dates)
         for name in expected_minutes
     }
-    total_average = sum(averages.values())
+    # Count the three top-level periods only; daytime sub-periods are
+    # a breakdown of daytime and must not be added again to the daily total.
+    total_average = averages["daytime"] + averages["evening"] + averages["overnight"]
 
     result.update(
         {
