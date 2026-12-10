@@ -1880,7 +1880,7 @@ views:
                   ) + 1);
                   const annualKwh = Number.isFinite(electricityYear) && electricityYear > 0
                     ? electricityYear / elapsedDays * 365 : NaN;
-                  const panelYield = 0.43 * 875;
+                  const panelYield = 0.435 * 875;
                   const panelCount = Number.isFinite(annualKwh) ? Math.ceil(annualKwh / panelYield) : NaN;
                   const evening = Number(profile?.attributes?.evening_kwh_per_day);
                   const overnight = Number(profile?.attributes?.overnight_kwh_per_day);
@@ -1926,7 +1926,7 @@ views:
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery for evening + overnight</div>' +
                     batteryHtml + '</div></div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;margin-top:2px;">' +
-                    '<strong>Assumptions:</strong> 430 Wp per panel and 875 kWh per kWp/year (≈376 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. ' +
+                    '<strong>Assumptions:</strong> 435 Wp per panel and 875 kWh per kWp/year (≈381 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. ' +
                     confidence + '. Estimates update automatically as the meter and 15-minute archive gain data.</div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">This is a consumption-based starting point, not a final system design: roof area, shading, panel direction/tilt, inverter limits, winter generation and actual solar surplus are not modelled. The panel count is an annual-energy match, not a self-consumption optimum.</div>';
                 ]]]
