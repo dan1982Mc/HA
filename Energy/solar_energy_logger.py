@@ -169,6 +169,8 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "overnight": 11 * 60,  # 21:00–08:00
     }
     daily: dict[object, dict[str, dict[str, float]]] = {}
+    first_observed_date = None
+    last_observed_date = None
 
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -176,11 +178,26 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             raise ValueError("Archive header does not match the expected schema")
 
         for row in reader:
-            if row.get("quality") != "ok":
-                continue
             try:
                 start = parse_datetime(row["interval_start"])
                 end = parse_datetime(row["interval_end"])
+            except (TypeError, ValueError, KeyError):
+                continue
+
+            local_start = start.astimezone()
+            sample_date = local_start.date()
+            first_observed_date = (
+                sample_date if first_observed_date is None
+                else min(first_observed_date, sample_date)
+            )
+            last_observed_date = (
+                sample_date if last_observed_date is None
+                else max(last_observed_date, sample_date)
+            )
+
+            if row.get("quality") != "ok":
+                continue
+            try:
                 consumption = float(row["consumption_kwh"])
                 duration_minutes = (end - start).total_seconds() / 60
             except (TypeError, ValueError, KeyError):
@@ -189,7 +206,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             if duration_minutes <= 0 or duration_minutes > 20 or consumption < 0:
                 continue
 
-            local_start = start.astimezone()
             clock = local_start.time().replace(tzinfo=None)
 
             if time(8, 0) <= clock < time(18, 0):
@@ -215,15 +231,19 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             day[period]["kwh"] += consumption
             day[period]["minutes"] += duration_minutes
 
-    complete_dates = [
-        date
-        for date, periods in daily.items()
-        if all(
-            periods[name]["minutes"] >= expected * 0.98
-            for name, expected in expected_minutes.items()
-        )
-    ]
-    complete_dates.sort()
+    # Consider every calendar date between the first and last archive samples.
+    # This ensures an entirely missing day is not silently left out of the average.
+    complete_dates = []
+    if first_observed_date is not None and last_observed_date is not None:
+        candidate_date = first_observed_date + timedelta(days=1)
+        while candidate_date < last_observed_date:
+            periods = daily.get(candidate_date, {})
+            if periods and all(
+                periods.get(name, {}).get("minutes", 0.0) >= expected * 0.98
+                for name, expected in expected_minutes.items()
+            ):
+                complete_dates.append(candidate_date)
+            candidate_date += timedelta(days=1)
 
     if not complete_dates:
         return result
