@@ -2142,7 +2142,7 @@ views:
         cards:
           - type: custom:button-card
             entity: sensor.solar_electricity_time_of_day_averages
-            name: Daily electricity consumption by time of day · last 30 days
+            name: Daily electricity consumption · last 30 days
             show_icon: false
             show_state: false
             show_label: false
