@@ -1906,24 +1906,24 @@ views:
                   triggers_update:
                     - sensor.solar_electricity_time_of_day_averages
                   state_display: |
-                    [[[ 
+                    [[[
                       const amount = Number(entity?.attributes?.daytime_kwh_per_day);
                       const total = Number(entity?.attributes?.total_kwh_per_day);
                       const share = total > 0 ? amount / total * 100 : NaN;
                       return Number.isFinite(amount) && Number.isFinite(share)
                         ? amount.toFixed(2) + ' kWh/day · ' + share.toFixed(0) + '%'
                         : 'Waiting for complete days';
-                    ]]]]
+                    ]]]
                   custom_fields:
                     bar: |
-                      [[[ 
+                      [[[
                         const amount = Number(entity?.attributes?.daytime_kwh_per_day);
                         const total = Number(entity?.attributes?.total_kwh_per_day);
                         const share = total > 0 ? amount / total * 100 : NaN;
                         if (!Number.isFinite(share)) return '';
                         const width = Math.max(0, Math.min(100, share));
                         return '<div style="height:10px;width:100%;background:var(--secondary-background-color);border-radius:999px;overflow:hidden;"><div style="height:10px;width:' + width.toFixed(1) + '%;background:#3996C8;border-radius:999px;"></div></div>';
-                      ]]]]
+                      ]]]
                   tap_action:
                     action: fire-dom-event
                     browser_mod:
