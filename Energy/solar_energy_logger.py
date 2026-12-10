@@ -273,7 +273,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     # Daily values for the separate "Daily electricity consumption" dashboard chart.
     # Overnight usage belongs to the date on which the overnight period ends.
     daily_profile = []
-    for date in complete_dates[-30:]:
+    for date in complete_dates:
         periods = daily[date]
         daytime = periods["daytime"]["kwh"]
         evening = periods["evening"]["kwh"]
