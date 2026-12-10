@@ -4536,8 +4536,8 @@ command_line:
         - morning_kwh_per_day
         - solar_window_kwh_per_day
         - late_afternoon_kwh_per_day
-        - morning_share_daytime_percent
-        - solar_window_share_daytime_percent
-        - late_afternoon_share_daytime_percent
+        - morning_share_total_day_percent
+        - solar_window_share_total_day_percent
+        - late_afternoon_share_total_day_percent
         - first_date
         - last_date
