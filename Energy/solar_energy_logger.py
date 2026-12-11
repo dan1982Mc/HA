@@ -381,6 +381,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "peak_15min_demand_w": None,
         "peak_15min_demand_at": None,
         "peak_interval_duration_minutes": None,
+        "peak_eligible_intervals": 0,
         "average_daily_max_15min_demand_w": None,
         "peak_power_by_period": [],
         "battery_complete_nights": 0,
@@ -781,6 +782,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
                 "late_afternoon_kwh_per_day": monthly_average.get("late_afternoon_kwh_per_day"),
                 "valid_intervals": len(month_valid),
                 "invalid_intervals": month_invalid_count,
+                "expected_15min_intervals": month_expected_intervals,
                 "estimated_missing_15min_intervals": max(
                     month_expected_intervals - len(month_valid), 0
                 ),
@@ -789,6 +791,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
                 "valid_data_percent": round(
                     min(month_valid_coverage / quality_window_seconds * 100, 100.0), 1
                 ) if quality_window_seconds > 0 else None,
+                "peak_eligible_intervals": len(month_peak_items),
                 "peak_15min_demand_w": round(month_peak[1], 1) if month_peak else None,
                 "peak_15min_demand_at": month_peak[0].isoformat(timespec="seconds") if month_peak else None,
                 "average_daily_max_15min_demand_w": round(
@@ -840,6 +843,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             }
         )
 
+    result["peak_eligible_intervals"] = len(peak_candidates)
     if peak_candidates:
         overall_peak = max(peak_candidates, key=lambda item: item[1])
         result["peak_15min_demand_w"] = round(overall_peak[1], 1)
