@@ -31,7 +31,7 @@ No File integration, Recorder allowlist, extra database, or global Recorder rete
 - The first successful run establishes the cumulative meter baseline. It does not create a false first interval.
 - The first CSV row is written at the following 15-minute run.
 - The CSV is stored at `/config/solar_energy/electricity_15min.csv`.
-- A weekly Sunday cleanup removes rows older than 365 days. This keeps approximately one rolling year (up to one extra week until the next cleanup).
+- A weekly Sunday cleanup removes rows older than 400 days. The extra retention is a buffer so the summary can build a full rolling year of qualifying complete days despite partial boundary days and occasional data gaps. This keeps approximately one rolling year (up to one extra week until the next cleanup).
 - The archive is inside `/config`, so include it in Home Assistant backups.
 - No historical 15-minute data is backfilled. Existing long-term statistics remain available separately for older hourly/monthly trends.
 
@@ -47,7 +47,7 @@ The Solar & battery dashboard also shows average daily electricity use in three 
 - Evening: 18:00–21:00
 - Overnight: 21:00–08:00
 
-The updated Python logger provides a read-only `summary` command. A Home Assistant command-line sensor runs it every 15 minutes and exposes the three averages and their shares of the daily total. Averages use only complete days from the dedicated CSV; each period must have at least 98% of its expected duration in valid `ok` intervals. Partial days and days affected by missing intervals or meter resets are excluded. The displayed date range and number of complete days make the available sample period visible.
+The updated Python logger provides a read-only `summary` command. A Home Assistant command-line sensor runs it every 15 minutes and exposes the three averages and their shares of the daily total. Averages use only the latest 365 qualifying complete days from the dedicated CSV (or all qualifying days available while the archive is still building). Each period must have at least 98% of its expected duration in valid `ok` intervals. Partial days and days affected by missing intervals or meter resets are excluded. The displayed date range and number of complete days make the available sample period visible. The 400-day retention window provides enough buffer to reach 365 complete days.
 
 The first time-of-day averages appear after the archive contains at least one complete day. No historical 15-minute readings are backfilled.
 
@@ -68,3 +68,14 @@ Clicking the main daytime row (08:00–18:00) opens a pop-up with three sub-peri
 - Late afternoon: 16:00–18:00
 
 The pop-up reports average kWh per day and each sub-period's share of total daily electricity consumption. The total daytime row shows the combined daytime share of the whole day; it is not shown as 100%. The three daytime sub-period shares therefore add up to the overall daytime percentage, not to 100%. It uses the same complete-day filter as the main daytime, evening and overnight averages.
+
+
+## Provisional PV panel estimate
+
+The dashboard continues to show a provisional panel estimate while the seasonal record is incomplete. It annualises the average daily electricity use observed so far to 365 days and divides by the assumed yield of 435 Wp panels at 875 kWh/kWp/year. The dashboard labels this result as provisional until 365 qualifying complete days are available. Even after that threshold, it is an annual-energy match only; it does not yet model roof orientation, shading, inverter limits or solar self-consumption.
+
+## Interval-based battery scenarios
+
+The logger also evaluates each complete local 18:00–08:00 night using the individual valid 15-minute consumption intervals. It compares nominal battery capacities of 0, 2.5, 5, 7.5 and 10 kWh. Each night is modelled independently with the battery assumed to be fully charged at 18:00, 90% usable capacity and 95% discharge efficiency. The results report average delivered energy per night, the share of night demand covered, and the percentage of nights fully covered. At least 30 complete nights are required before the dashboard displays the comparison.
+
+This is a night-load coverage simulation, not yet a full PV/battery dispatch model: it does not determine whether daytime solar surplus can charge the battery, and it does not apply charge/discharge power limits or a battery reserve setting. The CSV retains 400 days, while the simulator uses at most the latest 365 qualifying complete nights.
