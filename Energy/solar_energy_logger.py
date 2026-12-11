@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append and maintain a dedicated rolling 365-day household electricity CSV."""
+"""Append and maintain a dedicated rolling 400-day household electricity CSV."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ARCHIVE_DIR = Path("/config/solar_energy")
 CSV_PATH = ARCHIVE_DIR / "electricity_15min.csv"
-RETENTION_DAYS = 365
+RETENTION_DAYS = 400
 FIELDNAMES = [
     "interval_start",
     "interval_end",
@@ -141,6 +141,160 @@ def prune_old_rows() -> None:
 
 
 
+
+def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
+    """Simulate evening/overnight battery discharge from individual valid intervals.
+
+    Each complete 18:00–08:00 window is evaluated independently with the
+    battery assumed to be fully charged at 18:00. This is a load-coverage
+    comparison only: it does not model PV production or prove that the
+    battery can be recharged from daytime solar surplus.
+    """
+    result: dict[str, object] = {
+        "battery_complete_nights": 0,
+        "battery_first_date": None,
+        "battery_last_date": None,
+        "battery_night_demand_kwh_per_night": None,
+        "battery_usable_fraction": 0.90,
+        "battery_discharge_efficiency": 0.95,
+        "battery_scenarios": [],
+    }
+    if not path.exists() or path.stat().st_size == 0:
+        return result
+
+    intervals: list[tuple[datetime, datetime, float, float]] = []
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != FIELDNAMES:
+            raise ValueError("Archive header does not match the expected schema")
+
+        for row in reader:
+            if row.get("quality") != "ok":
+                continue
+            try:
+                start = parse_datetime(row["interval_start"])
+                end = parse_datetime(row["interval_end"])
+                consumption = float(row["consumption_kwh"])
+            except (TypeError, ValueError, KeyError):
+                continue
+
+            duration_seconds = (end - start).total_seconds()
+            if (
+                duration_seconds <= 0
+                or duration_seconds > 20 * 60
+                or consumption < 0
+            ):
+                continue
+            intervals.append((start, end, consumption, duration_seconds))
+
+    if not intervals:
+        return result
+
+    intervals.sort(key=lambda item: item[0])
+    first_date = min(item[0].astimezone().date() for item in intervals)
+    last_date = max(item[1].astimezone().date() for item in intervals)
+    complete_nights: list[tuple[str, list[float], float]] = []
+
+    # The date labels the morning on which the 18:00–08:00 window ends.
+    # Convert each wall-clock boundary separately so local DST changes are
+    # reflected in the actual expected window duration.
+    window_date = first_date + timedelta(days=1)
+    while window_date <= last_date:
+        window_start = datetime.combine(
+            window_date - timedelta(days=1), time(18, 0)
+        ).astimezone()
+        window_end = datetime.combine(window_date, time(8, 0)).astimezone()
+        expected_seconds = (window_end - window_start).total_seconds()
+
+        covered_seconds = 0.0
+        interval_loads: list[float] = []
+        for start, end, consumption, duration_seconds in intervals:
+            if end <= window_start:
+                continue
+            if start >= window_end:
+                break
+            overlap_start = max(start, window_start)
+            overlap_end = min(end, window_end)
+            overlap_seconds = (overlap_end - overlap_start).total_seconds()
+            if overlap_seconds <= 0:
+                continue
+
+            covered_seconds += overlap_seconds
+            interval_loads.append(
+                consumption * overlap_seconds / duration_seconds
+            )
+
+        if expected_seconds > 0 and covered_seconds >= expected_seconds * 0.98:
+            night_demand = sum(interval_loads)
+            complete_nights.append(
+                (window_date.isoformat(), interval_loads, night_demand)
+            )
+        window_date += timedelta(days=1)
+
+    if not complete_nights:
+        return result
+
+    total_night_demand = sum(item[2] for item in complete_nights)
+    night_count = len(complete_nights)
+    usable_fraction = 0.90
+    discharge_efficiency = 0.95
+    scenarios = []
+
+    for capacity_kwh in (0.0, 2.5, 5.0, 7.5, 10.0):
+        total_delivered = 0.0
+        fully_covered_nights = 0
+
+        for _date, interval_loads, night_demand in complete_nights:
+            stored_kwh = capacity_kwh * usable_fraction
+            delivered_this_night = 0.0
+
+            for interval_kwh in interval_loads:
+                available_output = stored_kwh * discharge_efficiency
+                delivered = min(interval_kwh, available_output)
+                delivered_this_night += delivered
+                if discharge_efficiency > 0:
+                    stored_kwh = max(
+                        0.0, stored_kwh - delivered / discharge_efficiency
+                    )
+
+            total_delivered += delivered_this_night
+            if delivered_this_night >= night_demand - max(0.01, night_demand * 0.001):
+                fully_covered_nights += 1
+
+        coverage_percent = (
+            total_delivered / total_night_demand * 100
+            if total_night_demand > 0 else 0.0
+        )
+        scenarios.append(
+            {
+                "capacity_kwh": capacity_kwh,
+                "average_delivered_kwh_per_night": round(
+                    total_delivered / night_count, 3
+                ),
+                "average_night_coverage_percent": round(coverage_percent, 1),
+                "average_remaining_grid_kwh_per_night": round(
+                    max(total_night_demand - total_delivered, 0) / night_count, 3
+                ),
+                "fully_covered_nights": fully_covered_nights,
+                "fully_covered_nights_percent": round(
+                    fully_covered_nights / night_count * 100, 1
+                ),
+            }
+        )
+
+    result.update(
+        {
+            "battery_complete_nights": night_count,
+            "battery_first_date": complete_nights[0][0],
+            "battery_last_date": complete_nights[-1][0],
+            "battery_night_demand_kwh_per_night": round(
+                total_night_demand / night_count, 3
+            ),
+            "battery_scenarios": scenarios,
+        }
+    )
+    return result
+
 def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     """Return daily averages for top-level periods and daytime sub-periods.
 
@@ -166,6 +320,13 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "first_date": None,
         "last_date": None,
         "daily_profile": [],
+        "battery_complete_nights": 0,
+        "battery_first_date": None,
+        "battery_last_date": None,
+        "battery_night_demand_kwh_per_night": None,
+        "battery_usable_fraction": 0.90,
+        "battery_discharge_efficiency": 0.95,
+        "battery_scenarios": [],
     }
     if not path.exists() or path.stat().st_size == 0:
         return result
@@ -263,6 +424,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             candidate_date += timedelta(days=1)
 
     if not complete_dates:
+        result.update(summarise_battery_scenarios(path))
         return result
 
     averages = {
@@ -319,6 +481,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             "daily_profile": daily_profile,
         }
     )
+    result.update(summarise_battery_scenarios(path))
     return result
 
 def main(argv: list[str]) -> int:
