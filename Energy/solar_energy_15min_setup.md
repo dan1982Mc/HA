@@ -85,10 +85,10 @@ This is a night-load coverage simulation, not yet a full PV/battery dispatch mod
 
 The `summary` command now publishes additional compact attributes from the same 15-minute archive:
 
-- `monthly_profiles`: one entry per calendar month, showing the number of qualifying complete days, average daily total/daytime/evening/overnight use, the three daytime sub-period averages, valid and invalid interval counts, estimated missing quarter-hour intervals, data coverage percentage, and the highest observed 15-minute average demand for that month.
+- `monthly_profiles`: one entry per calendar month, showing the number of qualifying complete days, average daily total/daytime/evening/overnight use, the three daytime sub-period averages, valid and invalid interval counts, expected and estimated missing quarter-hour intervals, data coverage percentage, the number of near-quarter-hour samples eligible for peak analysis, and the highest observed 15-minute average demand for that month.
 - `weekday_weekend_profiles`: average daily consumption profiles for Monday–Friday and Saturday–Sunday, based on qualifying complete days.
 - `data_quality`: archive-wide row counts, valid/invalid interval counts, gap/long-gap/meter-reset counts, estimated missing quarter-hour intervals, valid covered minutes, observed time span, valid-data percentage, and first/last sample timestamps.
-- `peak_15min_demand_w` and related attributes: the highest average power from valid intervals lasting 12–18 minutes, its timestamp and interval duration, the average of each complete day's maximum, and the highest demand by the five existing time-of-day periods.
+- `peak_15min_demand_w` and related attributes: the highest average power from valid intervals lasting 12–18 minutes, its timestamp and interval duration, the number of eligible intervals, the average of each complete day's maximum, and the highest demand by the five existing time-of-day periods.
 
 A complete day still requires at least 98% valid coverage in each consumption period. Monthly average consumption uses qualifying complete days only. Monthly data quality uses the union of valid interval coverage divided by the observed time window for that month, so overlapping intervals cannot inflate the percentage. Month boundaries are clipped to the first and last timestamps available in the archive.
 
