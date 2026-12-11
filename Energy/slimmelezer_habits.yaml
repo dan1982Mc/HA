@@ -4542,6 +4542,13 @@ command_line:
         - daily_profile
         - first_date
         - last_date
+        - battery_complete_nights
+        - battery_first_date
+        - battery_last_date
+        - battery_night_demand_kwh_per_night
+        - battery_usable_fraction
+        - battery_discharge_efficiency
+        - battery_scenarios
 
 # Import the retained solar CSV profile as native stacked-chart statistics.
 solar_energy: {}
