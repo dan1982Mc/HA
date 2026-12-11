@@ -1980,6 +1980,39 @@ views:
             show_label: false
             triggers_update:
               - sensor.solar_electricity_time_of_day_averages
+            tap_action:
+              action: fire-dom-event
+              browser_mod:
+                service: browser_mod.popup
+                data:
+                  title: Dedicated 15-minute electricity archive
+                  size: normal
+                  content:
+                    type: vertical-stack
+                    cards:
+                      - type: entities
+                        title: Archive status
+                        show_header_toggle: false
+                        entities:
+                          - entity: input_boolean.solar_energy_15min_baseline_initialized
+                            name: Meter baseline initialized
+                          - entity: input_text.solar_energy_15min_last_sample_at
+                            name: Last successful sample timestamp
+                          - entity: input_number.solar_energy_15min_last_interval_kwh
+                            name: Last interval use · kWh
+                          - entity: input_number.solar_energy_15min_last_duration_min
+                            name: Actual interval duration · min
+                          - entity: input_text.solar_energy_15min_last_quality
+                            name: Last sample quality
+                      - type: markdown
+                        content: |
+                          **Dedicated CSV:** `/config/solar_energy/electricity_15min.csv`
+
+                          **Sampling:** every 15 minutes. The first run establishes the meter baseline; the next run writes the first interval. Gaps are stored with their actual elapsed duration and flagged rather than presented as normal 15-minute values.
+
+                          **Retention:** rows older than 400 days are removed weekly. The extra retention provides a buffer for collecting 365 qualifying complete days; seasonal averages use the latest 365 complete days. This archive is separate from Home Assistant Recorder and contains only electricity-meter interval data.
+
+                          **Installation:** copy `Energy/solar_energy_logger.py` from the repository to `/config/solar_energy_logger.py` and restart Home Assistant after updating the Energy package.
             custom_fields:
               quality: |
                 [[[
@@ -2037,7 +2070,8 @@ views:
                     '<div style="font-size:10px;color:var(--secondary-text-color);line-height:1.5;margin-top:9px;">' +
                     'Average use is shown once a month has at least ' + minimumCompleteDays + ' complete days. A complete day requires at least 98% interval coverage in every time-of-day period. ' +
                     'Valid data is the percentage of the observed archive span within that month; it does not represent coverage of days before the logger started or after its latest reading.' +
-                    '</div></div>';
+                    '</div>' +
+                    '<div style="font-size:10px;color:var(--secondary-text-color);margin-top:7px;">Tap this card for archive status and technical details.</div></div>';
                 ]]]
             styles:
               card:
@@ -2353,30 +2387,8 @@ views:
             entities:
               - entity: sensor.slimmelezer_mini_power_consumed
                 name: Grid power · W
-          - type: entities
-            title: Dedicated 15-minute electricity archive
-            show_header_toggle: false
-            entities:
-              - entity: input_boolean.solar_energy_15min_baseline_initialized
-                name: Meter baseline initialized
-              - entity: input_text.solar_energy_15min_last_sample_at
-                name: Last successful sample timestamp
-              - entity: input_number.solar_energy_15min_last_interval_kwh
-                name: Last interval use · kWh
-              - entity: input_number.solar_energy_15min_last_duration_min
-                name: Actual interval duration · min
-              - entity: input_text.solar_energy_15min_last_quality
-                name: Last sample quality
           - type: markdown
             content: |
-              **Dedicated CSV:** `/config/solar_energy/electricity_15min.csv`
-
-              **Sampling:** every 15 minutes. The first run establishes the meter baseline; the next run writes the first interval. Gaps are stored with their actual elapsed duration and flagged rather than presented as normal 15-minute values.
-
-              **Retention:** rows older than 400 days are removed weekly. The extra retention provides a buffer for collecting 365 qualifying complete days; seasonal averages use the latest 365 complete days. This archive is separate from Home Assistant Recorder and contains only electricity-meter interval data.
-
-              **Installation:** copy `Energy/solar_energy_logger.py` from the repository to `/config/solar_energy_logger.py` and restart Home Assistant after updating the Energy package.
-
               - The monthly charts establish seasonal electricity and gas demand.
               - The daily and hourly charts show when electricity is used, which helps estimate how much solar can be consumed directly and how much storage may be useful.
               - The live power trace shows recent demand peaks, which help assess battery inverter power.
