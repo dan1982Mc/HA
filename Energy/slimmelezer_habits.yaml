@@ -4549,6 +4549,14 @@ command_line:
         - battery_usable_fraction
         - battery_discharge_efficiency
         - battery_scenarios
+        - monthly_profiles
+        - weekday_weekend_profiles
+        - data_quality
+        - peak_15min_demand_w
+        - peak_15min_demand_at
+        - peak_interval_duration_minutes
+        - average_daily_max_15min_demand_w
+        - peak_power_by_period
 
 # Import the retained solar CSV profile as native stacked-chart statistics.
 solar_energy: {}
