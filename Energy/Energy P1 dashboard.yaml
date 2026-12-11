@@ -1972,6 +1972,92 @@ views:
                 sizing:
                   - width: 100%
                   - justify-self: stretch
+          - type: custom:button-card
+            entity: sensor.solar_electricity_time_of_day_averages
+            name: Monthly data quality · 15-minute archive
+            show_icon: false
+            show_state: false
+            show_label: false
+            triggers_update:
+              - sensor.solar_electricity_time_of_day_averages
+            custom_fields:
+              quality: |
+                [[[
+                  const profile = states['sensor.solar_electricity_time_of_day_averages'];
+                  const months = Array.isArray(profile?.attributes?.monthly_profiles)
+                    ? profile.attributes.monthly_profiles : [];
+                  const minimumCompleteDays = 10;
+                  const monthNames = [
+                    'January', 'February', 'March', 'April', 'May', 'June',
+                    'July', 'August', 'September', 'October', 'November', 'December'
+                  ];
+
+                  if (!months.length) {
+                    return '<div style="font-size:12px;color:var(--secondary-text-color);">Monthly archive data is not available yet.</div>';
+                  }
+
+                  const rows = months.map((month) => {
+                    const completeDays = Math.max(0, Number(month.complete_days) || 0);
+                    const validValue = month.valid_data_percent;
+                    const validData = validValue === null || validValue === undefined
+                      ? NaN : Number(validValue);
+                    const averageValue = month.average_total_kwh_per_day;
+                    const average = averageValue === null || averageValue === undefined
+                      ? NaN : Number(averageValue);
+                    const calculated = completeDays >= minimumCompleteDays && Number.isFinite(average);
+                    const monthKey = String(month.month || '');
+                    const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
+                    const monthNumber = match ? Number(match[2]) : 0;
+                    const monthLabel = match && monthNumber >= 1 && monthNumber <= 12
+                      ? monthNames[monthNumber - 1] + ' ' + match[1] : monthKey || '—';
+                    const validLabel = Number.isFinite(validData) ? validData.toFixed(1) + '%' : '—';
+                    const averageLabel = calculated ? average.toFixed(2) : '—';
+                    const status = calculated ? 'Calculated' : 'Insufficient data';
+                    const statusColor = calculated ? 'var(--success-color)' : 'var(--secondary-text-color)';
+
+                    return '<tr style="border-top:1px solid var(--divider-color);">' +
+                      '<td style="padding:8px 8px 8px 0;font-weight:650;white-space:nowrap;">' + monthLabel + '</td>' +
+                      '<td style="padding:8px;text-align:right;white-space:nowrap;">' + completeDays + '</td>' +
+                      '<td style="padding:8px;text-align:right;white-space:nowrap;">' + validLabel + '</td>' +
+                      '<td style="padding:8px;text-align:right;white-space:nowrap;">' + averageLabel + '</td>' +
+                      '<td style="padding:8px 0 8px 8px;text-align:right;white-space:nowrap;color:' + statusColor + ';font-weight:650;">' + status + '</td>' +
+                      '</tr>';
+                  }).join('');
+
+                  return '<div style="width:100%;">' +
+                    '<div style="overflow-x:auto;width:100%;">' +
+                    '<table style="width:100%;min-width:460px;border-collapse:collapse;font-size:12px;line-height:1.35;">' +
+                    '<thead><tr style="color:var(--secondary-text-color);">' +
+                    '<th style="text-align:left;padding:5px 8px 8px 0;font-weight:600;">Month</th>' +
+                    '<th style="text-align:right;padding:5px 8px 8px;">Complete days</th>' +
+                    '<th style="text-align:right;padding:5px 8px 8px;">Valid data</th>' +
+                    '<th style="text-align:right;padding:5px 8px 8px;">Average use<br>(kWh/day)</th>' +
+                    '<th style="text-align:right;padding:5px 0 8px 8px;font-weight:600;">Status</th>' +
+                    '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+                    '<div style="font-size:10px;color:var(--secondary-text-color);line-height:1.5;margin-top:9px;">' +
+                    'Average use is shown once a month has at least ' + minimumCompleteDays + ' complete days. A complete day requires at least 98% interval coverage in every time-of-day period. ' +
+                    'Valid data is the percentage of the observed archive span within that month; it does not represent coverage of days before the logger started or after its latest reading.' +
+                    '</div></div>';
+                ]]]
+            styles:
+              card:
+                - border-radius: 14px
+                - padding: 14px 16px
+                - height: auto
+              grid:
+                - grid-template-areas: '"n" "quality"'
+                - grid-template-columns: 1fr
+                - grid-template-rows: min-content min-content
+                - row-gap: 10px
+              name:
+                - justify-self: start
+                - font-size: 16px
+                - font-weight: 700
+                - white-space: normal
+              custom_fields:
+                quality:
+                  - width: 100%
+                  - justify-self: stretch
           - type: entities
             title: Current energy-year totals · 1 July to 30 June
             show_header_toggle: false
