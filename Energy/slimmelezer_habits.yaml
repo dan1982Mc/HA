@@ -4555,6 +4555,7 @@ command_line:
         - peak_15min_demand_w
         - peak_15min_demand_at
         - peak_interval_duration_minutes
+        - peak_eligible_intervals
         - average_daily_max_15min_demand_w
         - peak_power_by_period
 
