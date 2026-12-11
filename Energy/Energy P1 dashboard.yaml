@@ -1875,16 +1875,18 @@ views:
                     ? averageDailyKwh * 365 : NaN;
                   const panelYield = 0.435 * 875;
                   const panelCount = Number.isFinite(annualKwh) ? Math.ceil(annualKwh / panelYield) : NaN;
-                  const evening = Number(profile?.attributes?.evening_kwh_per_day);
-                  const overnight = Number(profile?.attributes?.overnight_kwh_per_day);
-                  const nightLoad = evening + overnight;
-                  const fmt = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '—';
+                  const completeNights = Math.max(0, Number(profile?.attributes?.battery_complete_nights) || 0);
+                  const nightDemand = Number(profile?.attributes?.battery_night_demand_kwh_per_night);
+                  const batteryScenarios = Array.isArray(profile?.attributes?.battery_scenarios)
+                    ? profile.attributes.battery_scenarios : [];
+                  const fullSeason = completeDays >= 365;
+                  const fmt = (value, digits = 1) => Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
 
-                  const progressHtml = (title, target, description) => {
-                    const progress = Math.min(100, completeDays / target * 100);
-                    const remaining = Math.max(0, target - completeDays);
+                  const progressHtml = (title, count, target, description) => {
+                    const progress = Math.min(100, count / target * 100);
+                    const remaining = Math.max(0, target - count);
                     const status = remaining > 0
-                      ? completeDays + ' / ' + target + ' complete days · ' + remaining + ' remaining'
+                      ? count + ' / ' + target + ' complete days · ' + remaining + ' remaining'
                       : target + '+ complete days · enough data gathered';
                     return '<div style="margin-top:12px;">' +
                       '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:5px;">' + title + '</div>' +
@@ -1895,40 +1897,55 @@ views:
                   };
 
                   let batteryHtml = '';
-                  if (completeDays >= 30 && Number.isFinite(nightLoad) && nightLoad >= 0) {
-                    const batteryMin = Math.ceil((nightLoad * 0.70 / 0.90) * 2) / 2;
-                    const batteryTarget = Math.ceil((nightLoad * 0.80 / 0.90) * 2) / 2;
-                    const batteryMax = Math.ceil((nightLoad * 0.90 / 0.90) * 2) / 2;
+                  if (completeNights >= 30 && batteryScenarios.length) {
+                    const rows = batteryScenarios.map((scenario) => {
+                      const capacity = Number(scenario.capacity_kwh);
+                      const capacityLabel = capacity === 0 ? 'No battery' : fmt(capacity, 1) + ' kWh';
+                      return '<tr style="border-top:1px solid var(--divider-color);">' +
+                        '<td style="padding:7px 5px 7px 0;font-weight:650;white-space:nowrap;">' + capacityLabel + '</td>' +
+                        '<td style="padding:7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.average_delivered_kwh_per_night, 2) + '</td>' +
+                        '<td style="padding:7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.average_night_coverage_percent, 1) + '%</td>' +
+                        '<td style="padding:7px 0 7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.fully_covered_nights_percent, 0) + '%</td>' +
+                        '</tr>';
+                    }).join('');
                     batteryHtml =
-                      '<div style="font-size:25px;font-weight:750;line-height:1.2;">' +
-                      fmt(batteryMin) + '–' + fmt(batteryMax) + ' kWh</div>' +
-                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">Nominal battery range · target around ' +
-                      fmt(batteryTarget) + ' kWh</div>' +
-                      '<div style="font-size:12px;margin-top:8px;">Measured evening + overnight use: <strong>' +
-                      fmt(nightLoad, 2) + ' kWh/day</strong></div>';
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin:7px 0 5px;">Average measured 18:00–08:00 demand: <strong style="color:var(--primary-text-color);">' +
+                      fmt(nightDemand, 2) + ' kWh/night</strong></div>' +
+                      '<div style="overflow-x:auto;width:100%;">' +
+                      '<table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35;">' +
+                      '<thead><tr style="color:var(--secondary-text-color);">' +
+                      '<th style="text-align:left;padding:5px 5px 7px 0;font-weight:600;">Capacity</th>' +
+                      '<th style="text-align:right;padding:5px;">Delivered<br>/ night</th>' +
+                      '<th style="text-align:right;padding:5px;">Demand<br>covered</th>' +
+                      '<th style="text-align:right;padding:5px 0 5px 5px;">Nights fully<br>covered</th>' +
+                      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+                      '<div style="font-size:10px;color:var(--secondary-text-color);margin-top:7px;">Higher coverage is not automatically better value; compare the extra storage with its additional benefit.</div>';
                   } else {
                     batteryHtml =
-                      '<div style="font-size:16px;font-weight:650;">Building the load profile</div>' +
-                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">The battery estimate appears after 30 complete days.</div>';
+                      '<div style="font-size:16px;font-weight:650;">Building the night-load profile</div>' +
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin-top:5px;">The comparison appears after 30 complete 18:00–08:00 intervals.</div>';
                   }
 
-                  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;width:100%;">' +
+                  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;width:100%;">' +
                     '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Panels for annual energy balance</div>' +
                     '<div style="font-size:28px;font-weight:750;line-height:1.2;">' +
                     (Number.isFinite(panelCount) ? '≈ ' + panelCount : 'Collecting data') + (Number.isFinite(panelCount) ? ' panels' : '') + '</div>' +
+                    '<div style="font-size:11px;font-weight:650;margin-top:5px;color:' + (fullSeason ? 'var(--success-color)' : 'var(--warning-color)') + ';">' +
+                    (fullSeason ? 'Annual estimate · rolling 365 complete days' : 'Provisional estimate · current average extrapolated') + '</div>' +
                     '<div style="font-size:12px;margin-top:6px;">Annualised electricity use: <strong>' +
                     fmt(annualKwh, 0) + ' kWh/year</strong></div>' +
-                    progressHtml('Full seasonal PV profile', 365, 'A complete rolling year is needed to include seasonal consumption changes.') +
+                    progressHtml('Full seasonal consumption profile', completeDays, 365, 'The estimate remains provisional until 365 complete days are available.') +
                     '</div>' +
                     '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
-                    '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery for evening + overnight</div>' +
+                    '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery scenarios · 0–10 kWh</div>' +
                     batteryHtml +
-                    progressHtml('Battery load profile', 30, '30 complete days provide the minimum useful household load sample.') +
+                    progressHtml('Complete night-load profile', completeNights, 30, 'Uses individual valid 15-minute readings for each 18:00–08:00 window.') +
                     '</div></div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;margin-top:2px;">' +
-                    '<strong>Assumptions:</strong> 435 Wp per panel and 875 kWh per kWp/year (≈381 kWh per panel/year). Battery range stores 70–90% of measured 18:00–08:00 use, allowing 90% usable capacity. The estimates use the complete-day 15-minute archive and update as new data is collected.</div>' +
-                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">Until the counters reach their targets, treat the results as preliminary. The calculation does not model roof geometry, shading, panel direction/tilt, inverter limits, winter generation or actual solar surplus. Panel count is an annual-energy match, not a self-consumption optimum.</div>';
+                    '<strong>Panel assumptions:</strong> 435 Wp per panel and an assumed yield of 875 kWh per kWp/year (about 381 kWh per panel/year). The provisional panel count annualises the average consumption observed so far; it is not yet a full seasonal calculation. Even after 365 complete days, it is an annual-energy match, not a self-consumption optimum.</div>' +
+                    '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;">' +
+                    '<strong>Battery simulation assumptions:</strong> each measured night starts with a fully charged battery at 18:00; 90% of nominal capacity is usable and discharge efficiency is 95%. It simulates interval-by-interval discharge for 0, 2.5, 5, 7.5 and 10 kWh batteries. It does not yet model daytime solar surplus/recharging, charging or inverter power limits, or battery reserve settings. Treat this as a comparison of night-load coverage, not a final battery recommendation.</div>';
                 ]]]
             styles:
               card:
