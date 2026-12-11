@@ -193,6 +193,13 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
     intervals.sort(key=lambda item: item[0])
     first_date = min(item[0].astimezone().date() for item in intervals)
     last_date = max(item[1].astimezone().date() for item in intervals)
+    # parse_datetime() normalises every sample to the host's local timezone.
+    # Preserve the observed UTC offset for each local date so 13/15-hour DST
+    # nights are checked against their actual elapsed duration.
+    timezone_by_date = {
+        start.astimezone().date(): start.astimezone().tzinfo
+        for start, _end, _consumption, _duration in intervals
+    }
     complete_nights: list[tuple[str, list[float], float]] = []
 
     # The date labels the morning on which the 18:00–08:00 window ends.
@@ -200,10 +207,15 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
     # reflected in the actual expected window duration.
     window_date = first_date + timedelta(days=1)
     while window_date <= last_date:
+        start_date = window_date - timedelta(days=1)
+        start_timezone = timezone_by_date.get(start_date, intervals[0][0].tzinfo)
+        end_timezone = timezone_by_date.get(window_date, intervals[-1][0].tzinfo)
         window_start = datetime.combine(
-            window_date - timedelta(days=1), time(18, 0)
-        ).astimezone()
-        window_end = datetime.combine(window_date, time(8, 0)).astimezone()
+            start_date, time(18, 0), tzinfo=start_timezone
+        )
+        window_end = datetime.combine(
+            window_date, time(8, 0), tzinfo=end_timezone
+        )
         expected_seconds = (window_end - window_start).total_seconds()
 
         covered_seconds = 0.0
@@ -231,6 +243,9 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
             )
         window_date += timedelta(days=1)
 
+    # As with the daytime profile, compare a rolling year rather than
+    # allowing the 400-day retention buffer to overweight older seasons.
+    complete_nights = complete_nights[-365:]
     if not complete_nights:
         return result
 
@@ -426,6 +441,10 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     if not complete_dates:
         result.update(summarise_battery_scenarios(path))
         return result
+
+    # Keep a rolling year of qualifying complete days. The archive retains
+    # 400 calendar days so boundary/partial days do not prevent reaching 365.
+    complete_dates = complete_dates[-365:]
 
     averages = {
         name: sum(daily[date][name]["kwh"] for date in complete_dates) / len(complete_dates)
