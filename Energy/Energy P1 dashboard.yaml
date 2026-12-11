@@ -1904,6 +1904,7 @@ views:
                       return '<tr style="border-top:1px solid var(--divider-color);">' +
                         '<td style="padding:7px 5px 7px 0;font-weight:650;white-space:nowrap;">' + capacityLabel + '</td>' +
                         '<td style="padding:7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.average_delivered_kwh_per_night, 2) + '</td>' +
+                        '<td style="padding:7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.average_remaining_grid_kwh_per_night, 2) + '</td>' +
                         '<td style="padding:7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.average_night_coverage_percent, 1) + '%</td>' +
                         '<td style="padding:7px 0 7px 5px;text-align:right;white-space:nowrap;">' + fmt(scenario.fully_covered_nights_percent, 0) + '%</td>' +
                         '</tr>';
@@ -1916,6 +1917,7 @@ views:
                       '<thead><tr style="color:var(--secondary-text-color);">' +
                       '<th style="text-align:left;padding:5px 5px 7px 0;font-weight:600;">Capacity</th>' +
                       '<th style="text-align:right;padding:5px;">Delivered<br>/ night</th>' +
+                      '<th style="text-align:right;padding:5px;">Grid remaining<br>/ night</th>' +
                       '<th style="text-align:right;padding:5px;">Demand<br>covered</th>' +
                       '<th style="text-align:right;padding:5px 0 5px 5px;">Nights fully<br>covered</th>' +
                       '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
