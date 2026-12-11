@@ -1882,12 +1882,12 @@ views:
                   const fullSeason = completeDays >= 365;
                   const fmt = (value, digits = 1) => Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
 
-                  const progressHtml = (title, count, target, description) => {
+                  const progressHtml = (title, count, target, unit, description) => {
                     const progress = Math.min(100, count / target * 100);
                     const remaining = Math.max(0, target - count);
                     const status = remaining > 0
-                      ? count + ' / ' + target + ' complete days · ' + remaining + ' remaining'
-                      : target + '+ complete days · enough data gathered';
+                      ? count + ' / ' + target + ' complete ' + unit + ' · ' + remaining + ' remaining'
+                      : target + '+ complete ' + unit + ' · enough data gathered';
                     return '<div style="margin-top:12px;">' +
                       '<div style="font-size:11px;color:var(--secondary-text-color);margin-bottom:5px;">' + title + '</div>' +
                       '<div style="height:7px;width:100%;background:var(--primary-background-color);border-radius:999px;overflow:hidden;">' +
@@ -1937,12 +1937,12 @@ views:
                     (fullSeason ? 'Annual estimate · rolling 365 complete days' : 'Provisional estimate · current average extrapolated') + '</div>' +
                     '<div style="font-size:12px;margin-top:6px;">Annualised electricity use: <strong>' +
                     fmt(annualKwh, 0) + ' kWh/year</strong></div>' +
-                    progressHtml('Full seasonal consumption profile', completeDays, 365, 'The estimate remains provisional until 365 complete days are available.') +
+                    progressHtml('Full seasonal consumption profile', completeDays, 365, 'days', 'The estimate remains provisional until 365 complete days are available.') +
                     '</div>' +
                     '<div style="padding:12px;border-radius:12px;background:var(--secondary-background-color);">' +
                     '<div style="font-size:12px;color:var(--secondary-text-color);margin-bottom:6px;">Battery scenarios · 0–10 kWh</div>' +
                     batteryHtml +
-                    progressHtml('Complete night-load profile', completeNights, 30, 'Uses individual valid 15-minute readings for each 18:00–08:00 window.') +
+                    progressHtml('Complete night-load profile', completeNights, 30, 'nights', 'Uses individual valid 15-minute readings for each 18:00–08:00 window.') +
                     '</div></div>' +
                     '<div style="font-size:11px;color:var(--secondary-text-color);line-height:1.5;margin-top:2px;">' +
                     '<strong>Panel assumptions:</strong> 435 Wp per panel and an assumed yield of 875 kWh per kWp/year (about 381 kWh per panel/year). The provisional panel count annualises the average consumption observed so far; it is not yet a full seasonal calculation. Even after 365 complete days, it is an annual-energy match, not a self-consumption optimum.</div>' +
