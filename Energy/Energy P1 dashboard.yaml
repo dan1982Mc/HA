@@ -1876,6 +1876,8 @@ views:
                   const panelYield = 0.435 * 875;
                   const panelCount = Number.isFinite(annualKwh) ? Math.ceil(annualKwh / panelYield) : NaN;
                   const completeNights = Math.max(0, Number(profile?.attributes?.battery_complete_nights) || 0);
+                  const batteryFirstDate = profile?.attributes?.battery_first_date;
+                  const batteryLastDate = profile?.attributes?.battery_last_date;
                   const nightDemand = Number(profile?.attributes?.battery_night_demand_kwh_per_night);
                   const batteryScenarios = Array.isArray(profile?.attributes?.battery_scenarios)
                     ? profile.attributes.battery_scenarios : [];
@@ -1910,7 +1912,9 @@ views:
                         '</tr>';
                     }).join('');
                     batteryHtml =
-                      '<div style="font-size:12px;color:var(--secondary-text-color);margin:7px 0 5px;">Average measured 18:00–08:00 demand: <strong style="color:var(--primary-text-color);">' +
+                      '<div style="font-size:10px;color:var(--secondary-text-color);margin:7px 0 3px;">' +
+                      completeNights + ' complete nights · ' + (batteryFirstDate || '—') + ' to ' + (batteryLastDate || '—') + '</div>' +
+                      '<div style="font-size:12px;color:var(--secondary-text-color);margin:0 0 5px;">Average measured 18:00–08:00 demand: <strong style="color:var(--primary-text-color);">' +
                       fmt(nightDemand, 2) + ' kWh/night</strong></div>' +
                       '<div style="overflow-x:auto;width:100%;">' +
                       '<table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35;">' +
