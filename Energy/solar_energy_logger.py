@@ -594,8 +594,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             day[sub_period]["kwh"] += consumption
             day[sub_period]["minutes"] += duration_seconds / 60
 
-        calendar_date = local_start.date()
-        daily_calendar_power.setdefault(calendar_date, []).append(
+        daily_calendar_power.setdefault(period_date, []).append(
             (start, average_power_w, duration_seconds / 60)
         )
 
