@@ -201,6 +201,7 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
         for start, _end, _consumption, _duration in intervals
     }
     complete_nights: list[tuple[str, list[float], float]] = []
+    interval_index = 0
 
     # The date labels the morning on which the 18:00–08:00 window ends.
     # Convert each wall-clock boundary separately so local DST changes are
@@ -220,21 +221,28 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
 
         covered_seconds = 0.0
         interval_loads: list[float] = []
-        for start, end, consumption, duration_seconds in intervals:
-            if end <= window_start:
-                continue
-            if start >= window_end:
-                break
+        while (
+            interval_index < len(intervals)
+            and intervals[interval_index][1] <= window_start
+        ):
+            interval_index += 1
+
+        next_interval_index = interval_index
+        while (
+            next_interval_index < len(intervals)
+            and intervals[next_interval_index][0] < window_end
+        ):
+            start, end, consumption, duration_seconds = intervals[next_interval_index]
             overlap_start = max(start, window_start)
             overlap_end = min(end, window_end)
             overlap_seconds = (overlap_end - overlap_start).total_seconds()
-            if overlap_seconds <= 0:
-                continue
-
-            covered_seconds += overlap_seconds
-            interval_loads.append(
-                consumption * overlap_seconds / duration_seconds
-            )
+            if overlap_seconds > 0:
+                covered_seconds += overlap_seconds
+                interval_loads.append(
+                    consumption * overlap_seconds / duration_seconds
+                )
+            next_interval_index += 1
+        interval_index = next_interval_index
 
         if expected_seconds > 0 and covered_seconds >= expected_seconds * 0.98:
             night_demand = sum(interval_loads)
