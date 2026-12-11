@@ -31,7 +31,7 @@ No File integration, Recorder allowlist, extra database, or global Recorder rete
 - The first successful run establishes the cumulative meter baseline. It does not create a false first interval.
 - The first CSV row is written at the following 15-minute run.
 - The CSV is stored at `/config/solar_energy/electricity_15min.csv`.
-- A weekly Sunday cleanup removes rows older than 400 days. The extra retention is a buffer so the summary can build a full rolling year of qualifying complete days despite partial boundary days and occasional data gaps. This keeps approximately one rolling year (up to one extra week until the next cleanup).
+- A weekly Sunday cleanup removes rows older than 400 days. The extra retention is a buffer so the summary can build a full rolling year of qualifying complete days despite partial boundary days and occasional data gaps. This keeps a 400-day rolling archive (up to one extra week until the next cleanup).
 - The archive is inside `/config`, so include it in Home Assistant backups.
 - No historical 15-minute data is backfilled. Existing long-term statistics remain available separately for older hourly/monthly trends.
 
