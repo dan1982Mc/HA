@@ -562,7 +562,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     # matching the existing daily chart convention.
     daily: dict[date, dict[str, dict[str, float]]] = {}
     daily_calendar_power: dict[date, list[tuple[datetime, float, float]]] = {}
-    daily_slot_values: dict[date, dict[int, list[tuple[float, float]]]] = {}
 
     def classify_period(value: datetime) -> tuple[str, str, date]:
         clock = value.time().replace(tzinfo=None)
@@ -598,10 +597,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         calendar_date = local_start.date()
         daily_calendar_power.setdefault(calendar_date, []).append(
             (start, average_power_w, duration_seconds / 60)
-        )
-        slot = local_start.hour * 4 + local_start.minute // 15
-        daily_slot_values.setdefault(calendar_date, {}).setdefault(slot, []).append(
-            (consumption, average_power_w)
         )
 
         # A peak labelled as a 15-minute demand uses near-quarter-hour records.
@@ -712,9 +707,9 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "weekend": average_day_group(weekend_dates),
     }
 
-    # Generate a month-by-month profile. The 96-point profile for each month
-    # is the average measured 15-minute energy at each clock slot across
-    # qualifying complete days in that month; it does not duplicate raw CSV rows.
+    # Generate a month-by-month average daily profile from complete days.
+    # Individual 15-minute readings stay in the CSV and are used directly by
+    # the battery simulation; they are not duplicated into large HA attributes.
     month_keys: list[date] = []
     month_cursor = date(first_date.year, first_date.month, 1)
     last_month = date(last_date.year, last_date.month, 1)
@@ -754,26 +749,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         month_peak = max(month_peak_items, key=lambda item: item[1]) if month_peak_items else None
 
         monthly_average = average_day_group(month_complete_dates)
-        slot_profile = []
-        for slot in range(96):
-            samples = [
-                sample
-                for value in month_complete_dates
-                for sample in daily_slot_values.get(value, {}).get(slot, [])
-            ]
-            slot_profile.append(
-                {
-                    "time": f"{slot // 4:02d}:{(slot % 4) * 15:02d}",
-                    "average_kwh_per_interval": round(
-                        sum(sample[0] for sample in samples) / len(samples), 5
-                    ) if samples else None,
-                    "average_power_w": round(
-                        sum(sample[1] for sample in samples) / len(samples), 1
-                    ) if samples else None,
-                    "sample_count": len(samples),
-                }
-            )
-
         month_expected_intervals = int(
             (quality_window_seconds + 899.999) // 900
         )
@@ -809,7 +784,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
                 "average_daily_max_15min_demand_w": round(
                     sum(month_complete_maxima) / len(month_complete_maxima), 1
                 ) if month_complete_maxima else None,
-                "quarter_hour_profile": slot_profile,
             }
         )
 
