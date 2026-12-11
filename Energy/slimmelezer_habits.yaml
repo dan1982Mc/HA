@@ -3974,8 +3974,8 @@ automation:
                        else ('Gap recorded; actual duration retained'
                          if elapsed_seconds > 1200 else 'OK') }}
   - id: solar_energy_prune_electricity_archive_weekly
-    alias: Solar energy - Keep only the latest 365 days of 15-minute data
-    description: Removes CSV rows older than 365 days once per week. Does not affect Recorder history.
+    alias: Solar energy - Keep the latest 400 days of 15-minute data
+    description: Removes CSV rows older than 400 days once per week. The retention buffer allows the solar profile to reach 365 qualifying complete days. Does not affect Recorder history.
     mode: single
     triggers:
       - trigger: time
