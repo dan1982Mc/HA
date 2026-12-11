@@ -79,3 +79,17 @@ The dashboard continues to show a provisional panel estimate while the seasonal 
 The logger also evaluates each complete local 18:00–08:00 night using the individual valid 15-minute consumption intervals. It compares nominal battery capacities of 0, 2.5, 5, 7.5 and 10 kWh. Each night is modelled independently with the battery assumed to be fully charged at 18:00, 90% usable capacity and 95% discharge efficiency. The results report average delivered energy per night, the share of night demand covered, and the percentage of nights fully covered. At least 30 complete nights are required before the dashboard displays the comparison.
 
 This is a night-load coverage simulation, not yet a full PV/battery dispatch model: it does not determine whether daytime solar surplus can charge the battery, and it does not apply charge/discharge power limits or a battery reserve setting. The CSV retains 400 days, while the simulator uses at most the latest 365 qualifying complete nights.
+
+
+## Monthly profiles, weekday/weekend, data quality and demand peaks
+
+The `summary` command now publishes additional compact attributes from the same 15-minute archive:
+
+- `monthly_profiles`: one entry per calendar month, showing the number of qualifying complete days, average daily total/daytime/evening/overnight use, the three daytime sub-period averages, valid and invalid interval counts, estimated missing quarter-hour intervals, data coverage percentage, and the highest observed 15-minute average demand for that month.
+- `weekday_weekend_profiles`: average daily consumption profiles for Monday–Friday and Saturday–Sunday, based on qualifying complete days.
+- `data_quality`: archive-wide row counts, valid/invalid interval counts, gap/long-gap/meter-reset counts, estimated missing quarter-hour intervals, valid covered minutes, observed time span, valid-data percentage, and first/last sample timestamps.
+- `peak_15min_demand_w` and related attributes: the highest average power from valid intervals lasting 12–18 minutes, its timestamp and interval duration, the average of each complete day's maximum, and the highest demand by the five existing time-of-day periods.
+
+A complete day still requires at least 98% valid coverage in each consumption period. Monthly average consumption uses qualifying complete days only. Monthly data quality uses the union of valid interval coverage divided by the observed time window for that month, so overlapping intervals cannot inflate the percentage. Month boundaries are clipped to the first and last timestamps available in the archive.
+
+The original 15-minute interval rows remain in `electricity_15min.csv`; the logger does not copy tens of thousands of raw samples into Home Assistant entity attributes. The existing battery scenarios continue to use individual valid readings directly. Peak-demand calculations only use valid intervals between 12 and 18 minutes, so longer gaps are not mislabelled as 15-minute demand. The month-by-month profiles are aggregated attributes and can be used by the dashboard without duplicating the raw archive.
