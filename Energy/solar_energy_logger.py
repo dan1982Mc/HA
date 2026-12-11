@@ -346,8 +346,20 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "daily_profile": [],
         "monthly_profiles": [],
         "weekday_weekend_profiles": {
-            "weekday": {"complete_days": 0},
-            "weekend": {"complete_days": 0},
+            "weekday": {
+                "complete_days": 0,
+                "average_total_kwh_per_day": None,
+                "daytime_kwh_per_day": None,
+                "evening_kwh_per_day": None,
+                "overnight_kwh_per_day": None,
+            },
+            "weekend": {
+                "complete_days": 0,
+                "average_total_kwh_per_day": None,
+                "daytime_kwh_per_day": None,
+                "evening_kwh_per_day": None,
+                "overnight_kwh_per_day": None,
+            },
         },
         "data_quality": {
             "total_rows": 0,
@@ -357,6 +369,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             "long_gap_intervals": 0,
             "meter_reset_intervals": 0,
             "malformed_rows": 0,
+            "other_invalid_intervals": 0,
             "expected_15min_intervals": 0,
             "estimated_missing_15min_intervals": 0,
             "valid_coverage_minutes": 0.0,
@@ -642,8 +655,6 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     # Keep one rolling year of qualifying complete days. The extra archive
     # retention is a buffer for partial edges and occasional gaps.
     complete_dates = complete_dates[-365:]
-    complete_date_set = set(complete_dates)
-
     # Build the daily chart profile and aggregate daily maxima for inverter
     # sizing context. Demand peaks are measured interval averages, not spikes.
     daily_profile = []
