@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime, time, timedelta
+from math import isfinite
 from pathlib import Path
 
 ARCHIVE_DIR = Path("/config/solar_energy")
@@ -319,11 +320,11 @@ def summarise_battery_scenarios(path: Path = CSV_PATH) -> dict[str, object]:
     return result
 
 def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
-    """Return daily averages for top-level periods and daytime sub-periods.
+    """Summarise complete-day, monthly, weekday/weekend, quality and demand data.
 
-    Only complete days are included. Each period must have at least 98% of
-    its expected duration recorded in quality='ok' intervals. This excludes
-    partial days and days affected by meter resets or missing samples.
+    The raw CSV remains the source of truth for individual intervals. This
+    function publishes compact statistical profiles rather than copying all
+    raw interval rows into Home Assistant entity attributes.
     """
     result: dict[str, object] = {
         "complete_days": 0,
@@ -343,6 +344,32 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
         "first_date": None,
         "last_date": None,
         "daily_profile": [],
+        "monthly_profiles": [],
+        "weekday_weekend_profiles": {
+            "weekday": {"complete_days": 0},
+            "weekend": {"complete_days": 0},
+        },
+        "data_quality": {
+            "total_rows": 0,
+            "valid_intervals": 0,
+            "invalid_intervals": 0,
+            "gap_intervals": 0,
+            "long_gap_intervals": 0,
+            "meter_reset_intervals": 0,
+            "malformed_rows": 0,
+            "expected_15min_intervals": 0,
+            "estimated_missing_15min_intervals": 0,
+            "valid_coverage_minutes": 0.0,
+            "observed_span_minutes": 0.0,
+            "valid_data_percent": None,
+            "first_sample_at": None,
+            "last_sample_at": None,
+        },
+        "peak_15min_demand_w": None,
+        "peak_15min_demand_at": None,
+        "peak_interval_duration_minutes": None,
+        "average_daily_max_15min_demand_w": None,
+        "peak_power_by_period": [],
         "battery_complete_nights": 0,
         "battery_first_date": None,
         "battery_last_date": None,
@@ -354,17 +381,45 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
     if not path.exists() or path.stat().st_size == 0:
         return result
 
-    expected_minutes = {
-        "daytime": 10 * 60,       # 08:00–18:00
-        "morning": 2 * 60,        # 08:00–10:00
-        "solar_window": 6 * 60,   # 10:00–16:00
-        "late_afternoon": 2 * 60, # 16:00–18:00
-        "evening": 3 * 60,        # 18:00–21:00
-        "overnight": 11 * 60,     # 21:00–08:00
+    period_names = (
+        "daytime",
+        "morning",
+        "solar_window",
+        "late_afternoon",
+        "evening",
+        "overnight",
+    )
+    expected_fixed_minutes = {
+        "daytime": 10 * 60,
+        "morning": 2 * 60,
+        "solar_window": 6 * 60,
+        "late_afternoon": 2 * 60,
+        "evening": 3 * 60,
     }
-    daily: dict[object, dict[str, dict[str, float]]] = {}
-    first_observed_date = None
-    last_observed_date = None
+    demand_periods = (
+        "Overnight · 21:00–08:00",
+        "Morning · 08:00–10:00",
+        "Main solar window · 10:00–16:00",
+        "Late afternoon · 16:00–18:00",
+        "Evening · 18:00–21:00",
+    )
+    demand_period_data: dict[str, dict[str, object]] = {
+        name: {"peak_w": None, "peak_at": None, "duration_minutes": None}
+        for name in demand_periods
+    }
+
+    # Archive rows keep their original quality labels. Valid intervals are
+    # parsed once here and reused by daily profiles, monthly profiles and peaks.
+    all_rows: list[tuple[datetime, datetime, str]] = []
+    valid_intervals: list[tuple[datetime, datetime, float, float, float]] = []
+    quality_counts = {
+        "gap": 0,
+        "long_gap": 0,
+        "meter_reset": 0,
+        "other_invalid": 0,
+    }
+    total_rows = 0
+    malformed_rows = 0
 
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -372,142 +427,453 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, object]:
             raise ValueError("Archive header does not match the expected schema")
 
         for row in reader:
+            total_rows += 1
+            quality = str(row.get("quality") or "unknown")
             try:
                 start = parse_datetime(row["interval_start"])
                 end = parse_datetime(row["interval_end"])
+                duration_seconds = (end - start).total_seconds()
+                if duration_seconds <= 0:
+                    raise ValueError("Non-positive interval duration")
             except (TypeError, ValueError, KeyError):
+                malformed_rows += 1
+                quality_counts["other_invalid"] += 1
                 continue
 
-            local_start = start.astimezone()
-            sample_date = local_start.date()
-            first_observed_date = (
-                sample_date if first_observed_date is None
-                else min(first_observed_date, sample_date)
-            )
-            last_observed_date = (
-                sample_date if last_observed_date is None
-                else max(last_observed_date, sample_date)
-            )
+            all_rows.append((start, end, quality))
 
-            if row.get("quality") != "ok":
-                continue
             try:
                 consumption = float(row["consumption_kwh"])
-                duration_minutes = (end - start).total_seconds() / 60
+                if not isfinite(consumption) or consumption < 0:
+                    raise ValueError("Invalid consumption")
             except (TypeError, ValueError, KeyError):
-                continue
+                consumption = None
 
-            if duration_minutes <= 0 or duration_minutes > 20 or consumption < 0:
-                continue
-
-            clock = local_start.time().replace(tzinfo=None)
-
-            if time(8, 0) <= clock < time(10, 0):
-                period_date = local_start.date()
-                period_names = ("daytime", "morning")
-            elif time(10, 0) <= clock < time(16, 0):
-                period_date = local_start.date()
-                period_names = ("daytime", "solar_window")
-            elif time(16, 0) <= clock < time(18, 0):
-                period_date = local_start.date()
-                period_names = ("daytime", "late_afternoon")
-            elif time(18, 0) <= clock < time(21, 0):
-                period_date = local_start.date()
-                period_names = ("evening",)
-            elif clock >= time(21, 0):
-                period_date = local_start.date() + timedelta(days=1)
-                period_names = ("overnight",)
-            else:
-                period_date = local_start.date()
-                period_names = ("overnight",)
-
-            day = daily.setdefault(
-                period_date,
-                {
-                    name: {"kwh": 0.0, "minutes": 0.0}
-                    for name in expected_minutes
-                },
+            is_valid = (
+                quality == "ok"
+                and consumption is not None
+                and 0 < duration_seconds <= 20 * 60
             )
-            for period in period_names:
-                day[period]["kwh"] += consumption
-                day[period]["minutes"] += duration_minutes
+            if not is_valid:
+                if quality in quality_counts:
+                    quality_counts[quality] += 1
+                else:
+                    quality_counts["other_invalid"] += 1
+                continue
 
-    # Consider every calendar date between the first and last archive samples.
-    # This ensures an entirely missing day is not silently left out of the average.
-    complete_dates = []
-    if first_observed_date is not None and last_observed_date is not None:
-        candidate_date = first_observed_date + timedelta(days=1)
-        while candidate_date < last_observed_date:
-            periods = daily.get(candidate_date, {})
-            if periods and all(
-                periods.get(name, {}).get("minutes", 0.0) >= expected * 0.98
-                for name, expected in expected_minutes.items()
-            ):
-                complete_dates.append(candidate_date)
-            candidate_date += timedelta(days=1)
+            average_power_w = consumption * 3_600_000 / duration_seconds
+            if not isfinite(average_power_w):
+                quality_counts["other_invalid"] += 1
+                continue
+            valid_intervals.append(
+                (start, end, consumption, duration_seconds, average_power_w)
+            )
 
-    if not complete_dates:
-        result.update(summarise_battery_scenarios(path))
+    if not all_rows:
+        result["data_quality"]["total_rows"] = total_rows
+        result["data_quality"]["malformed_rows"] = malformed_rows
         return result
 
-    # Keep a rolling year of qualifying complete days. The archive retains
-    # 400 calendar days so boundary/partial days do not prevent reaching 365.
-    complete_dates = complete_dates[-365:]
+    all_rows.sort(key=lambda item: item[0])
+    valid_intervals.sort(key=lambda item: item[0])
+    first_sample = min(item[0] for item in all_rows)
+    last_sample = max(item[1] for item in all_rows)
+    observed_span_seconds = max((last_sample - first_sample).total_seconds(), 0.0)
 
-    averages = {
-        name: sum(daily[date][name]["kwh"] for date in complete_dates) / len(complete_dates)
-        for name in expected_minutes
+    def merged_coverage_seconds(
+        intervals: list[tuple[datetime, datetime, float, float, float]],
+        window_start: datetime,
+        window_end: datetime,
+    ) -> float:
+        """Return union coverage, avoiding double-counting overlapping rows."""
+        clipped: list[tuple[datetime, datetime]] = []
+        for start, end, _kwh, _duration, _power in intervals:
+            if end <= window_start:
+                continue
+            if start >= window_end:
+                break
+            left = max(start, window_start)
+            right = min(end, window_end)
+            if right > left:
+                clipped.append((left, right))
+
+        if not clipped:
+            return 0.0
+        clipped.sort(key=lambda item: item[0])
+        covered = 0.0
+        run_start, run_end = clipped[0]
+        for next_start, next_end in clipped[1:]:
+            if next_start <= run_end:
+                run_end = max(run_end, next_end)
+            else:
+                covered += (run_end - run_start).total_seconds()
+                run_start, run_end = next_start, next_end
+        covered += (run_end - run_start).total_seconds()
+        return covered
+
+    valid_coverage_seconds = merged_coverage_seconds(
+        valid_intervals, first_sample, last_sample
+    )
+    expected_intervals = int((observed_span_seconds + 899.999) // 900)
+    valid_interval_count = len(valid_intervals)
+    invalid_interval_count = total_rows - valid_interval_count
+    result["data_quality"] = {
+        "total_rows": total_rows,
+        "valid_intervals": valid_interval_count,
+        "invalid_intervals": invalid_interval_count,
+        "gap_intervals": quality_counts["gap"],
+        "long_gap_intervals": quality_counts["long_gap"],
+        "meter_reset_intervals": quality_counts["meter_reset"],
+        "malformed_rows": malformed_rows,
+        "other_invalid_intervals": quality_counts["other_invalid"],
+        "expected_15min_intervals": expected_intervals,
+        "estimated_missing_15min_intervals": max(
+            expected_intervals - valid_interval_count, 0
+        ),
+        "valid_coverage_minutes": round(valid_coverage_seconds / 60, 1),
+        "observed_span_minutes": round(observed_span_seconds / 60, 1),
+        "valid_data_percent": round(
+            min(valid_coverage_seconds / observed_span_seconds * 100, 100.0), 1
+        ) if observed_span_seconds > 0 else None,
+        "first_sample_at": first_sample.isoformat(timespec="seconds"),
+        "last_sample_at": last_sample.isoformat(timespec="seconds"),
     }
 
-    # Daily values for the separate "Daily electricity consumption" dashboard chart.
-    # Overnight usage belongs to the date on which the overnight period ends.
+    def next_month_start(value: date) -> date:
+        return date(value.year + (1 if value.month == 12 else 0),
+                    1 if value.month == 12 else value.month + 1, 1)
+
+    def local_midnight(value: date) -> datetime:
+        return datetime.combine(value, time(0, 0)).astimezone()
+
+    def expected_minutes_for_day(value: date) -> dict[str, float]:
+        expected = {name: float(minutes) for name, minutes in expected_fixed_minutes.items()}
+        overnight_start = datetime.combine(
+            value - timedelta(days=1), time(21, 0)
+        ).astimezone()
+        overnight_end = datetime.combine(value, time(8, 0)).astimezone()
+        expected["overnight"] = max(
+            (overnight_end - overnight_start).total_seconds() / 60, 0.0
+        )
+        return expected
+
+    # Aggregate valid measured energy by the calendar day and period to which
+    # it belongs. Overnight use after 21:00 is assigned to the following day,
+    # matching the existing daily chart convention.
+    daily: dict[date, dict[str, dict[str, float]]] = {}
+    daily_calendar_power: dict[date, list[tuple[datetime, float, float]]] = {}
+    daily_slot_values: dict[date, dict[int, list[tuple[float, float]]]] = {}
+
+    def classify_period(value: datetime) -> tuple[str, str, date]:
+        clock = value.time().replace(tzinfo=None)
+        if time(8, 0) <= clock < time(10, 0):
+            return "daytime", "morning", value.date()
+        if time(10, 0) <= clock < time(16, 0):
+            return "daytime", "solar_window", value.date()
+        if time(16, 0) <= clock < time(18, 0):
+            return "daytime", "late_afternoon", value.date()
+        if time(18, 0) <= clock < time(21, 0):
+            return "evening", "evening", value.date()
+        if clock >= time(21, 0):
+            return "overnight", "overnight", value.date() + timedelta(days=1)
+        return "overnight", "overnight", value.date()
+
+    peak_candidates: list[tuple[datetime, float, float]] = []
+    for start, end, consumption, duration_seconds, average_power_w in valid_intervals:
+        local_start = start.astimezone()
+        top_period, sub_period, period_date = classify_period(local_start)
+        day = daily.setdefault(
+            period_date,
+            {
+                name: {"kwh": 0.0, "minutes": 0.0}
+                for name in period_names
+            },
+        )
+        day[top_period]["kwh"] += consumption
+        day[top_period]["minutes"] += duration_seconds / 60
+        if sub_period != top_period:
+            day[sub_period]["kwh"] += consumption
+            day[sub_period]["minutes"] += duration_seconds / 60
+
+        calendar_date = local_start.date()
+        daily_calendar_power.setdefault(calendar_date, []).append(
+            (start, average_power_w, duration_seconds / 60)
+        )
+        slot = local_start.hour * 4 + local_start.minute // 15
+        daily_slot_values.setdefault(calendar_date, {}).setdefault(slot, []).append(
+            (consumption, average_power_w)
+        )
+
+        # A peak labelled as a 15-minute demand uses near-quarter-hour records.
+        # Longer gap rows are excluded from both the valid interval set and peak.
+        duration_minutes = duration_seconds / 60
+        if 12 <= duration_minutes <= 18:
+            peak_candidates.append((start, average_power_w, duration_minutes))
+            clock = local_start.time().replace(tzinfo=None)
+            if clock >= time(21, 0) or clock < time(8, 0):
+                demand_period = demand_periods[0]
+            elif clock < time(10, 0):
+                demand_period = demand_periods[1]
+            elif clock < time(16, 0):
+                demand_period = demand_periods[2]
+            elif clock < time(18, 0):
+                demand_period = demand_periods[3]
+            else:
+                demand_period = demand_periods[4]
+            current_peak = demand_period_data[demand_period]["peak_w"]
+            if current_peak is None or average_power_w > float(current_peak):
+                demand_period_data[demand_period] = {
+                    "peak_w": round(average_power_w, 1),
+                    "peak_at": start.isoformat(timespec="seconds"),
+                    "duration_minutes": round(duration_minutes, 1),
+                }
+
+    # A complete profile day needs >=98% coverage in all daily periods.
+    # The first and last archive dates are allowed as candidates; incomplete
+    # edges naturally fail the period coverage test.
+    first_date = first_sample.astimezone().date()
+    last_date = last_sample.astimezone().date()
+    complete_dates: list[date] = []
+    candidate_date = first_date + timedelta(days=1)
+    while candidate_date <= last_date:
+        periods = daily.get(candidate_date, {})
+        expected = expected_minutes_for_day(candidate_date)
+        if periods and all(
+            periods.get(name, {}).get("minutes", 0.0) >= minutes * 0.98
+            for name, minutes in expected.items()
+        ):
+            complete_dates.append(candidate_date)
+        candidate_date += timedelta(days=1)
+
+    # Keep one rolling year of qualifying complete days. The extra archive
+    # retention is a buffer for partial edges and occasional gaps.
+    complete_dates = complete_dates[-365:]
+    complete_date_set = set(complete_dates)
+
+    # Build the daily chart profile and aggregate daily maxima for inverter
+    # sizing context. Demand peaks are measured interval averages, not spikes.
     daily_profile = []
-    for date in complete_dates:
-        periods = daily[date]
+    complete_daily_maxima: dict[date, float] = {}
+    for value in complete_dates:
+        periods = daily[value]
         daytime = periods["daytime"]["kwh"]
         evening = periods["evening"]["kwh"]
         overnight = periods["overnight"]["kwh"]
+        candidates = [
+            power for _start, power, duration in daily_calendar_power.get(value, [])
+            if 12 <= duration <= 18
+        ]
+        if candidates:
+            complete_daily_maxima[value] = max(candidates)
         daily_profile.append(
             {
-                "date": date.isoformat(),
+                "date": value.isoformat(),
                 "daytime_kwh": round(daytime, 3),
                 "evening_kwh": round(evening, 3),
                 "overnight_kwh": round(overnight, 3),
                 "total_kwh": round(daytime + evening + overnight, 3),
+                "peak_15min_demand_w": round(max(candidates), 1) if candidates else None,
             }
         )
 
-    # Count the three top-level periods only; daytime sub-periods are
-    # a breakdown of daytime and must not be added again to the daily total.
-    total_average = averages["daytime"] + averages["evening"] + averages["overnight"]
-
-    result.update(
-        {
-            "complete_days": len(complete_dates),
-            "daytime_kwh_per_day": round(averages["daytime"], 3),
-            "evening_kwh_per_day": round(averages["evening"], 3),
-            "overnight_kwh_per_day": round(averages["overnight"], 3),
-            "morning_kwh_per_day": round(averages["morning"], 3),
-            "solar_window_kwh_per_day": round(averages["solar_window"], 3),
-            "late_afternoon_kwh_per_day": round(averages["late_afternoon"], 3),
-            "morning_share_total_day_percent": round(averages["morning"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "solar_window_share_total_day_percent": round(averages["solar_window"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "late_afternoon_share_total_day_percent": round(averages["late_afternoon"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "total_kwh_per_day": round(total_average, 3),
-            "daytime_share_percent": round(averages["daytime"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "evening_share_percent": round(averages["evening"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "overnight_share_percent": round(averages["overnight"] / total_average * 100, 1)
-            if total_average > 0 else 0.0,
-            "first_date": complete_dates[0].isoformat(),
-            "last_date": complete_dates[-1].isoformat(),
-            "daily_profile": daily_profile,
+    def average_day_group(days: list[date]) -> dict[str, object]:
+        if not days:
+            return {
+                "complete_days": 0,
+                "average_total_kwh_per_day": None,
+                "daytime_kwh_per_day": None,
+                "evening_kwh_per_day": None,
+                "overnight_kwh_per_day": None,
+            }
+        totals = {
+            name: sum(daily[value][name]["kwh"] for value in days) / len(days)
+            for name in period_names
         }
-    )
+        total = totals["daytime"] + totals["evening"] + totals["overnight"]
+        return {
+            "complete_days": len(days),
+            "average_total_kwh_per_day": round(total, 3),
+            "daytime_kwh_per_day": round(totals["daytime"], 3),
+            "evening_kwh_per_day": round(totals["evening"], 3),
+            "overnight_kwh_per_day": round(totals["overnight"], 3),
+            "morning_kwh_per_day": round(totals["morning"], 3),
+            "solar_window_kwh_per_day": round(totals["solar_window"], 3),
+            "late_afternoon_kwh_per_day": round(totals["late_afternoon"], 3),
+            "average_daily_max_15min_demand_w": round(
+                sum(complete_daily_maxima[value] for value in days if value in complete_daily_maxima)
+                / len([value for value in days if value in complete_daily_maxima]), 1
+            ) if any(value in complete_daily_maxima for value in days) else None,
+        }
+
+    weekday_dates = [value for value in complete_dates if value.weekday() < 5]
+    weekend_dates = [value for value in complete_dates if value.weekday() >= 5]
+    result["weekday_weekend_profiles"] = {
+        "weekday": average_day_group(weekday_dates),
+        "weekend": average_day_group(weekend_dates),
+    }
+
+    # Generate a month-by-month profile. The 96-point profile for each month
+    # is the average measured 15-minute energy at each clock slot across
+    # qualifying complete days in that month; it does not duplicate raw CSV rows.
+    month_keys: list[date] = []
+    month_cursor = date(first_date.year, first_date.month, 1)
+    last_month = date(last_date.year, last_date.month, 1)
+    while month_cursor <= last_month:
+        month_keys.append(month_cursor)
+        month_cursor = next_month_start(month_cursor)
+
+    monthly_profiles = []
+    for month_start_date in month_keys:
+        month_end_date = next_month_start(month_start_date)
+        month_start_dt = local_midnight(month_start_date)
+        month_end_dt = local_midnight(month_end_date)
+        quality_window_start = max(first_sample, month_start_dt)
+        quality_window_end = min(last_sample, month_end_dt)
+        quality_window_seconds = max(
+            (quality_window_end - quality_window_start).total_seconds(), 0.0
+        )
+        month_valid_coverage = merged_coverage_seconds(
+            valid_intervals, quality_window_start, quality_window_end
+        ) if quality_window_seconds > 0 else 0.0
+        month_valid = [
+            item for item in valid_intervals
+            if month_start_date <= item[0].astimezone().date() < month_end_date
+        ]
+        month_rows = [
+            item for item in all_rows
+            if month_start_date <= item[0].astimezone().date() < month_end_date
+        ]
+        month_complete_dates = [
+            value for value in complete_dates
+            if month_start_date <= value < month_end_date
+        ]
+        month_peak_items = [
+            item for item in peak_candidates
+            if month_start_date <= item[0].astimezone().date() < month_end_date
+        ]
+        month_peak = max(month_peak_items, key=lambda item: item[1]) if month_peak_items else None
+
+        monthly_average = average_day_group(month_complete_dates)
+        slot_profile = []
+        for slot in range(96):
+            samples = [
+                sample
+                for value in month_complete_dates
+                for sample in daily_slot_values.get(value, {}).get(slot, [])
+            ]
+            slot_profile.append(
+                {
+                    "time": f"{slot // 4:02d}:{(slot % 4) * 15:02d}",
+                    "average_kwh_per_interval": round(
+                        sum(sample[0] for sample in samples) / len(samples), 5
+                    ) if samples else None,
+                    "average_power_w": round(
+                        sum(sample[1] for sample in samples) / len(samples), 1
+                    ) if samples else None,
+                    "sample_count": len(samples),
+                }
+            )
+
+        month_expected_intervals = int(
+            (quality_window_seconds + 899.999) // 900
+        )
+        month_invalid_count = len(month_rows) - len(month_valid)
+        month_complete_maxima = [
+            complete_daily_maxima[value]
+            for value in month_complete_dates
+            if value in complete_daily_maxima
+        ]
+        monthly_profiles.append(
+            {
+                "month": month_start_date.strftime("%Y-%m"),
+                "complete_days": len(month_complete_dates),
+                "average_total_kwh_per_day": monthly_average["average_total_kwh_per_day"],
+                "daytime_kwh_per_day": monthly_average.get("daytime_kwh_per_day"),
+                "evening_kwh_per_day": monthly_average.get("evening_kwh_per_day"),
+                "overnight_kwh_per_day": monthly_average.get("overnight_kwh_per_day"),
+                "morning_kwh_per_day": monthly_average.get("morning_kwh_per_day"),
+                "solar_window_kwh_per_day": monthly_average.get("solar_window_kwh_per_day"),
+                "late_afternoon_kwh_per_day": monthly_average.get("late_afternoon_kwh_per_day"),
+                "valid_intervals": len(month_valid),
+                "invalid_intervals": month_invalid_count,
+                "estimated_missing_15min_intervals": max(
+                    month_expected_intervals - len(month_valid), 0
+                ),
+                "valid_coverage_minutes": round(month_valid_coverage / 60, 1),
+                "observed_span_minutes": round(quality_window_seconds / 60, 1),
+                "valid_data_percent": round(
+                    min(month_valid_coverage / quality_window_seconds * 100, 100.0), 1
+                ) if quality_window_seconds > 0 else None,
+                "peak_15min_demand_w": round(month_peak[1], 1) if month_peak else None,
+                "peak_15min_demand_at": month_peak[0].isoformat(timespec="seconds") if month_peak else None,
+                "average_daily_max_15min_demand_w": round(
+                    sum(month_complete_maxima) / len(month_complete_maxima), 1
+                ) if month_complete_maxima else None,
+                "quarter_hour_profile": slot_profile,
+            }
+        )
+
+    result["monthly_profiles"] = monthly_profiles
+
+    if complete_dates:
+        averages = {
+            name: sum(daily[value][name]["kwh"] for value in complete_dates)
+            / len(complete_dates)
+            for name in period_names
+        }
+        total_average = averages["daytime"] + averages["evening"] + averages["overnight"]
+        result.update(
+            {
+                "complete_days": len(complete_dates),
+                "daytime_kwh_per_day": round(averages["daytime"], 3),
+                "evening_kwh_per_day": round(averages["evening"], 3),
+                "overnight_kwh_per_day": round(averages["overnight"], 3),
+                "morning_kwh_per_day": round(averages["morning"], 3),
+                "solar_window_kwh_per_day": round(averages["solar_window"], 3),
+                "late_afternoon_kwh_per_day": round(averages["late_afternoon"], 3),
+                "morning_share_total_day_percent": round(
+                    averages["morning"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "solar_window_share_total_day_percent": round(
+                    averages["solar_window"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "late_afternoon_share_total_day_percent": round(
+                    averages["late_afternoon"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "total_kwh_per_day": round(total_average, 3),
+                "daytime_share_percent": round(
+                    averages["daytime"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "evening_share_percent": round(
+                    averages["evening"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "overnight_share_percent": round(
+                    averages["overnight"] / total_average * 100, 1
+                ) if total_average > 0 else 0.0,
+                "first_date": complete_dates[0].isoformat(),
+                "last_date": complete_dates[-1].isoformat(),
+                "daily_profile": daily_profile,
+            }
+        )
+
+    if peak_candidates:
+        overall_peak = max(peak_candidates, key=lambda item: item[1])
+        result["peak_15min_demand_w"] = round(overall_peak[1], 1)
+        result["peak_15min_demand_at"] = overall_peak[0].isoformat(timespec="seconds")
+        result["peak_interval_duration_minutes"] = round(overall_peak[2], 1)
+
+    if complete_daily_maxima:
+        result["average_daily_max_15min_demand_w"] = round(
+            sum(complete_daily_maxima.values()) / len(complete_daily_maxima), 1
+        )
+
+    result["peak_power_by_period"] = [
+        {"period": name, **values}
+        for name, values in demand_period_data.items()
+    ]
+
+    # Battery scenarios are retained and continue to use individual valid
+    # interval data for each complete 18:00–08:00 night.
     result.update(summarise_battery_scenarios(path))
     return result
 
