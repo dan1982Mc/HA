@@ -207,8 +207,10 @@ def _boundary_reading(rows: list[dict[str, Any]], boundary: datetime) -> tuple[f
         stamp = row["dt"]
         if stamp <= boundary:
             distance = (boundary - stamp).total_seconds()
+            if distance > 90 * 60:
+                break
             meter = row["gas"]
-            if distance <= 90 * 60 and meter is not None:
+            if meter is not None:
                 reported = row["gas_reported"] or stamp
                 report_age_seconds = (boundary - reported).total_seconds()
                 if 0 <= report_age_seconds <= 120 * 60:
@@ -349,7 +351,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
         cursor += timedelta(days=1)
 
     available_dates = sorted(samples_by_date)
-    for day_index, day in enumerate(all_dates):
+    for day in all_dates:
         bucket = buckets.get(day, _new_bucket())
         day_samples = samples_by_date.get(day, [])
 
