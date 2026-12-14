@@ -176,6 +176,7 @@ def _new_bucket() -> dict[str, Any]:
         "mode_means": defaultdict(lambda: defaultdict(lambda: [0.0, 0.0])),
         "means": defaultdict(lambda: [0.0, 0.0]),
         "experiment_seconds": defaultdict(float),
+        "experiment_names": {},
     }
 
 
@@ -267,6 +268,21 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
     if not samples:
         return result
     samples.sort(key=lambda item: item["dt"])
+    active_run_id = ""
+    previous_active = False
+    previous_name = ""
+    for sample in samples:
+        active = sample["experiment_active"] and bool(sample["experiment"])
+        if active and (not previous_active or sample["experiment"] != previous_name):
+            active_run_id = (
+                f"{sample['experiment']}|"
+                f"{sample['dt'].strftime('%Y-%m-%d %H:%M')}"
+            )
+        elif not active:
+            active_run_id = ""
+        sample["experiment_id"] = active_run_id if active else ""
+        previous_active = active
+        previous_name = sample["experiment"] if active else ""
     result["sample_count"] = len(samples)
     result["last_sample_at"] = samples[-1]["dt"].isoformat(timespec="seconds")
     result["archive_first_date"] = samples[0]["date"].isoformat()
@@ -311,8 +327,10 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             _add_mean(bucket, "bedroom_mean_c", bedroom_mean, seconds)
             _add_mode_mean(bucket, mode, "bedroom_mean_c", bedroom_mean, seconds)
 
-        if previous["experiment_active"] and previous["experiment"]:
-            bucket["experiment_seconds"][previous["experiment"]] += seconds
+        if previous["experiment_active"] and previous.get("experiment_id"):
+            experiment_id = previous["experiment_id"]
+            bucket["experiment_seconds"][experiment_id] += seconds
+            bucket["experiment_names"][experiment_id] = previous["experiment"]
 
     all_dates = sorted(buckets)
     daily_profile: list[dict[str, Any]] = []
@@ -351,7 +369,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
         outdoor = means.get("outdoor_c")
         hdd = round(max(0.0, HDD_BASE_C - outdoor), 2) if outdoor is not None and coverage >= 95.0 else None
 
-        experiment, experiment_seconds = max(
+        experiment_id, experiment_seconds = max(
             bucket["experiment_seconds"].items(),
             key=lambda item: item[1],
             default=("", 0.0),
@@ -360,7 +378,10 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             experiment_seconds / bucket["covered_seconds"] * 100
             if bucket["covered_seconds"] > 0 else 0.0
         )
-        full_experiment = experiment if complete and experiment_coverage >= 95.0 else ""
+        full_experiment_id = (
+            experiment_id if complete and experiment_coverage >= 95.0 else ""
+        )
+        full_experiment = bucket["experiment_names"].get(full_experiment_id, "")
 
         modes: dict[str, Any] = {}
         for mode in MODE_LABELS:
@@ -400,6 +421,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             "bedroom_small_mean_c": means.get("bedroom_small_c"),
             "glass_mean_c": means.get("glass_c"),
             "experiment": full_experiment,
+            "experiment_id": full_experiment_id,
             "experiment_coverage_percent": round(experiment_coverage, 1),
             "modes": modes,
         }
