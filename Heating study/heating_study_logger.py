@@ -353,11 +353,11 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
         bucket = buckets.get(day, _new_bucket())
         day_samples = samples_by_date.get(day, [])
 
-        previous_ref = (
-            samples_by_date[available_dates[day_index - 1]][-1]
-            if day_index > 0 and available_dates[day_index - 1] < day
-            else None
+        previous_available = next(
+            (value for value in reversed(available_dates) if value < day),
+            None,
         )
+        previous_ref = samples_by_date[previous_available][-1] if previous_available else None
         next_available = next(
             (value for value in available_dates if value > day),
             None,
