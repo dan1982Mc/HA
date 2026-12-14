@@ -24,7 +24,8 @@ input_boolean:
   unused_room_lights_dry_run:
     name: Unused Room Lights - Dry run
     icon: mdi:flask-outline
-    initial: true
+    # Normal operation is live; enable dry-run only temporarily for testing.
+    initial: false
   unused_room_lights_timeouts_initialized:
     name: Unused Room Lights - Timeout defaults initialized
     icon: mdi:check-circle-outline
