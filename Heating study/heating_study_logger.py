@@ -365,8 +365,16 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             None,
         )
         next_ref = samples_by_date[next_available][0] if next_available else None
-        start_ref = previous_ref or (day_samples[0] if day_samples else next_ref)
-        end_ref = next_ref or (day_samples[-1] if day_samples else previous_ref)
+        previous_is_adjacent = previous_available == day - timedelta(days=1)
+        next_is_adjacent = next_available == day + timedelta(days=1)
+        start_ref = (
+            previous_ref if previous_is_adjacent
+            else (day_samples[0] if day_samples else (previous_ref or next_ref))
+        )
+        end_ref = (
+            next_ref if next_is_adjacent
+            else (day_samples[-1] if day_samples else (next_ref or previous_ref))
+        )
         if start_ref is None or end_ref is None:
             continue
 
