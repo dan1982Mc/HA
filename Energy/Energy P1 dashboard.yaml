@@ -1017,8 +1017,6 @@ views:
                                 name: Empty hours today
                               - entity: sensor.energy_house_empty_check
                                 name: Why not empty?
-                              - entity: binary_sensor.energy_someone_home
-                                name: Positive occupancy signal (Dan home or motion)
                               - entity: binary_sensor.energy_motion_detected
                                 name: Motion detected (deciding signal)
                               - entity: binary_sensor.energy_entry_contact_open
