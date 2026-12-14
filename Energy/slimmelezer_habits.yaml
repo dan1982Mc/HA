@@ -1076,18 +1076,6 @@ template:
             ] %}
             {{ values | select('in', ['on', 'off']) | list | count }}
 
-      # This binary sensor represents positive occupancy evidence only.
-      # It does NOT treat the 25-minute empty-confirmation period as proof of occupancy.
-      - name: Energy Someone Home
-        unique_id: energy_someone_home
-        icon: mdi:home-account
-        availability: >
-          {{ states('binary_sensor.dan_presence_combined') in ['on', 'off']
-             and states('binary_sensor.energy_motion_detected') in ['on', 'off'] }}
-        state: >
-          {{ is_state('binary_sensor.dan_presence_combined', 'on')
-             or is_state('binary_sensor.energy_motion_detected', 'on') }}
-
       # One aggregate represents all six motion sensors. Empty starts only
       # when Dan is away and that aggregate is clear for 25 uninterrupted minutes.
       - name: Energy House Empty
