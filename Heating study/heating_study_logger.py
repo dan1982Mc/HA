@@ -10,7 +10,7 @@ import os
 import sys
 import tempfile
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -334,31 +334,53 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             bucket["experiment_seconds"][experiment_id] += seconds
             bucket["experiment_names"][experiment_id] = previous["experiment"]
 
-    all_dates = sorted(buckets)
     daily_profile: list[dict[str, Any]] = []
     samples_by_date: dict[Any, list[dict[str, Any]]] = defaultdict(list)
     for sample in samples:
         samples_by_date[sample["date"]].append(sample)
-    for day in all_dates:
-        bucket = buckets[day]
+
+    # Keep an explicit row for every calendar date, including days with no
+    # valid interval at all. Otherwise a missing day could disappear from a
+    # week/month and make an incomplete gas total look like a full-period sum.
+    all_dates: list[Any] = []
+    cursor = samples[0]["date"]
+    while cursor <= samples[-1]["date"]:
+        all_dates.append(cursor)
+        cursor += timedelta(days=1)
+
+    available_dates = sorted(samples_by_date)
+    for day_index, day in enumerate(all_dates):
+        bucket = buckets.get(day, _new_bucket())
         day_samples = samples_by_date.get(day, [])
-        next_day_samples = samples_by_date.get(day + timedelta(days=1), [])
-        if day_samples and next_day_samples:
-            offset_start = day_samples[0]["dt"].utcoffset() or timedelta(0)
-            offset_end = next_day_samples[0]["dt"].utcoffset() or timedelta(0)
-            expected_seconds = 86400 - (offset_end - offset_start).total_seconds()
-        else:
-            expected_seconds = 86400.0
-        coverage = min(bucket["covered_seconds"] / expected_seconds * 100, 100.0) if expected_seconds > 0 else 0.0
+
+        previous_ref = (
+            samples_by_date[available_dates[day_index - 1]][-1]
+            if day_index > 0 and available_dates[day_index - 1] < day
+            else None
+        )
+        next_available = next(
+            (value for value in available_dates if value > day),
+            None,
+        )
+        next_ref = samples_by_date[next_available][0] if next_available else None
+        start_ref = previous_ref or (day_samples[0] if day_samples else next_ref)
+        end_ref = next_ref or (day_samples[-1] if day_samples else previous_ref)
+        if start_ref is None or end_ref is None:
+            continue
+
+        start_boundary = datetime.combine(day, time.min, tzinfo=start_ref["dt"].tzinfo)
+        end_boundary = datetime.combine(
+            day + timedelta(days=1), time.min, tzinfo=end_ref["dt"].tzinfo
+        )
+        expected_seconds = (end_boundary - start_boundary).total_seconds()
+        coverage = (
+            min(bucket["covered_seconds"] / expected_seconds * 100, 100.0)
+            if expected_seconds > 0 else 0.0
+        )
         complete = coverage >= 95.0
 
-        # Use the nearest archived readings at/before both local midnight boundaries.
-        first_stamp = day_samples[0]["dt"]
-        start_boundary = first_stamp.replace(hour=0, minute=0, second=0, microsecond=0)
-        if next_day_samples:
-            end_boundary = next_day_samples[0]["dt"].replace(hour=0, minute=0, second=0, microsecond=0)
-        else:
-            end_boundary = start_boundary + timedelta(seconds=expected_seconds)
+        # Boundaries are local midnight instants. Their offsets come from the
+        # nearest observations on either side, including across a DST change.
         start_reading = _boundary_reading(samples, start_boundary)
         end_reading = _boundary_reading(samples, end_boundary)
         gas_valid = (
@@ -393,6 +415,18 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             experiment_id if complete and experiment_coverage >= 95.0 else ""
         )
         full_experiment = bucket["experiment_names"].get(full_experiment_id, "")
+        observed_experiment_id = experiment_id
+        observed_experiment = bucket["experiment_names"].get(experiment_id, "")
+
+        # If an entire day has no valid samples but the same active run is
+        # visible immediately before and after it, retain that day as an
+        # incomplete day of the same run rather than silently dropping it.
+        if not observed_experiment_id and previous_ref and next_ref:
+            previous_run = previous_ref.get("experiment_id", "")
+            next_run = next_ref.get("experiment_id", "")
+            if previous_run and previous_run == next_run:
+                observed_experiment_id = previous_run
+                observed_experiment = previous_ref.get("experiment", "")
 
         modes: dict[str, Any] = {}
         for mode in MODE_LABELS:
@@ -432,8 +466,9 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             "bedroom_eva_mean_c": means.get("bedroom_eva_c"),
             "bedroom_small_mean_c": means.get("bedroom_small_c"),
             "glass_mean_c": means.get("glass_c"),
-            "experiment": full_experiment,
+            "experiment": full_experiment or observed_experiment,
             "experiment_id": full_experiment_id,
+            "experiment_run_id": observed_experiment_id,
             "experiment_coverage_percent": round(experiment_coverage, 1),
             "modes": modes,
         }
