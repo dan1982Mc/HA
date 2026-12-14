@@ -1,64 +1,109 @@
 # Heating Study
 
-The Heating Study is designed to compare real thermostat settings with measured household gas use, while retaining a detailed view of room temperatures and how the heating system operated.
+The Heating Study compares thermostat experiments using measured household gas, outdoor conditions, heating runtime and indoor comfort. It keeps a detailed short-term 15-minute view while maintaining a separate 400-day archive for long-term comparisons.
 
 ## Dashboard sections
 
-- **Weekly table** — rolling seven days of 15-minute aligned thermometer and thermostat history. Each value is the latest Recorder reading at or before its slot; values are not interpolated. The four top indicators compare the current 08:30-to-latest-completed-slot window with the same window one day earlier: approximate T6 heating hours, bedroom temperature lag hours, estimated time-weighted heating gas and the gas difference. Yesterday's values are shown alongside the current values. Heating and bedroom figures are 15-minute estimates; estimated heating gas uses `sensor.slimmelezer_gas_heating_time_weighted`, whose source meter normally updates about hourly, so its boundary readings are approximate. The daily window refresh is aligned to 08:30. The table includes the T6, the faster-refreshing living-room SwitchBot reference, the three bedroom thermometers, the glass-extension sensor, the configured outdoor thermometer, the active thermostat mode, target temperature and experiment label.
-- **History graphs** — seven-day Recorder graphs for the room thermometers, outdoor sensors and thermostat.
-- **Period comparison** — compare two complete calendar weeks or months using Recorder long-term statistics. The primary metric is measured total gas, with average gas per day and gas per heating-degree-day (HDD) when outdoor data is complete. It also compares targets, the T6 and living-room temperatures, bedrooms, glass extension, outdoor temperature and experiment names.
-- **Experiment settings** — name and activate a test, configure the outdoor sensor and optionally enter an observed background-gas baseline, as well as review the thermostat target and schedule settings.
+- **Weekly table** — rolling seven days of 15-minute aligned thermometer and thermostat history. Each value is the latest Recorder reading at or before its slot; values are not interpolated. The detailed table includes the T6, the faster-refreshing living-room SwitchBot reference, the three bedroom thermometers, the glass extension, outdoor temperature, active heating mode, target temperature and experiment label. The CSV export remains available.
+- **History graphs** — seven-day Recorder graphs for room temperatures, outdoor sensors and the thermostat.
+- **Comparison** — three comparison methods backed by the dedicated archive:
+  - **Calendar periods:** compare any two complete weeks or months.
+  - **Experiments:** compare two distinct runs, including separate runs that reuse the same experiment name.
+  - **Heating modes:** compare operating runtime and temperature performance for two modes over a selected date range. Gas is deliberately not allocated to individual modes.
+- **Experiment settings** — name and activate a test, configure the outdoor sensor and optionally enter a validated observed background-gas baseline, as well as review thermostat targets and schedule settings.
 - **Measured gas** — a simple daily gas-meter graph. It does not show estimated gas allocation by heating mode.
 
-## Installation / update
+## Comparison priorities
 
-1. Copy `heating-study-history-card.js` into Home Assistant's `/config/www/` directory, overwriting the previous file.
-2. Keep one Lovelace resource for `/local/heating-study-history-card.js` as a JavaScript module. Both custom cards are registered by this same file; no second resource is required. After replacing the file, update the resource URL with a new cache-busting query string, for example `/local/heating-study-history-card.js?v=20261202-4`. Do not add a duplicate resource.
-3. Replace the active Heating Study dashboard YAML with `heating-study.yaml`.
-4. Update the Energy package from `Energy/slimmelezer_habits.yaml` only when its package changes, then restart Home Assistant so any helper, template sensor and automation changes are loaded.
-5. Hard-refresh the Home Assistant browser after replacing the JavaScript file. In Chrome on Windows, use Ctrl+Shift+R or Ctrl+F5.
+The comparison puts the energy outcome first, followed by heating performance and indoor comfort. Individual room diagnostics are collapsed by default.
 
-The legacy `heating_study_dashboard.yaml` remains in the folder. The recommended active dashboard is `heating-study.yaml`.
+### Energy outcome
+
+- Measured whole-house gas total (m³).
+- Average gas per valid meter-boundary day (m³/day).
+- Measured household gas per heating-degree-day (m³/HDD), using an 18°C base.
+- Heating degree days and the number of days with valid gas boundaries.
+- Change in gas/HDD between A and B.
+- **Weather-adjusted saving estimate** only when the observed background-gas baseline is greater than zero and both periods have valid gas and HDD data. The estimate subtracts the configured background gas/day, applies A's gas-above-background per HDD to B's HDD, and compares that expected B value with B's observed gas above background.
+
+The gas meter measures the whole household, including hot water and cooking. Gas/HDD is therefore a household gas-intensity indicator, not a pure space-heating efficiency measurement. Do not enter a background baseline until it has been observed over representative low/no-space-heating days. A zero baseline disables the absolute weather-adjusted saving estimate.
+
+### Heating performance and comfort
+
+The main comparison shows heating runtime per complete day, average thermostat target, average outdoor temperature, average living-room temperature, combined average bedroom temperature and data coverage.
+
+The collapsed room diagnostics show the separate big, Eva and small bedroom averages and the glass-extension average. They are secondary diagnostic indicators rather than the headline result.
+
+### Heating-mode comparisons
+
+The mode comparison reports mode duration per day, T6 heating runtime while in that mode, heating runtime as a share of the mode's duration, share of all heating runtime, average target and average living/bedroom/outdoor temperatures while the mode was active.
+
+The household gas meter is not a mode-level gas meter. The comparison therefore does not claim that a mode consumed or saved a specific number of m³. Use experiment or calendar comparisons for gas outcomes.
+
+## Dedicated 400-day archive
+
+heating_study_logger.py writes one snapshot every 15 minutes to:
+
+/config/heating_study/heating_study_15min.csv
+
+The snapshot stores:
+- Timestamp, actual interval duration and interval quality (baseline, ok or gap).
+- Household cumulative gas meter value and the timestamp of its latest report.
+- T6 heating action and active heating-control mode.
+- Experiment name and whether experiment recording was active.
+- Thermostat target, outdoor temperature, living-room reference, three bedrooms and glass-extension temperature.
+
+The CSV is the durable source of truth. A command-line sensor exposes compact daily summaries to the comparison card. That summary sensor is excluded from Recorder so its 400-day attribute profile is not repeatedly written to the main Home Assistant database. This does not change global Recorder retention for the other sensors.
+
+The archive is pruned weekly to retain 400 days. Include /config/heating_study/ in Home Assistant backups.
+
+### Daily data quality and gas boundaries
+
+A daily record is complete when at least 95% of the expected 15-minute time is covered by valid adjacent samples. Gaps are not interpolated. Days that fail this threshold remain in the archive summary but are excluded from comparisons.
+
+Daily gas is calculated from cumulative meter snapshots around local midnight. A boundary is accepted only when the nearest archive sample is within 90 minutes and the gas meter's latest report is no more than 120 minutes old. Both daily boundaries must be valid and the meter must not have decreased. The gas meter updates approximately hourly, so daily gas values are approximate and the age of the boundary reports is retained in the archive. A day without two valid boundaries is excluded from gas totals but may still contribute to temperature/runtime comparisons.
+
+Heating degree days are only calculated when outdoor-temperature coverage is at least 95% of the day's covered time. HDD is the sum of max(0, 18°C - daily mean outdoor temperature) for each eligible day.
+
+### Experiment identity
+
+An experiment run is identified by its name and the timestamp at which recording became active. Reusing a name later creates a separate selectable run. A daily record receives an experiment label only when the same active run covers at least 95% of that day's valid samples. Transition days are therefore excluded from experiment comparisons when the experiment changes during the day.
+
+### Archive limitations
+
+The archive starts when the logger is installed. It does not backfill historical 15-minute values, heating modes or experiment identities from Recorder. Comparisons will become more useful as the archive accumulates complete days. The retention window is 400 days; older daily records are pruned.
 
 ## Start a test
 
 1. In Experiment settings, enter a clear test name such as Baseline, Test A or Test B.
 2. Turn on Record this experiment before the new settings take effect.
-3. Change thermostat targets, overnight times, boost times or boost parameters. The configuration log records timestamped snapshots of the relevant settings and actual T6 target.
-4. Turn experiment recording off when the test ends. The period-comparison view will show the experiment names present in each selected period. The last 50 setting-change events are retained in the configuration-log sensor and can be exported from the weekly view.
+3. Change thermostat targets, overnight times, boost times or boost parameters. The configuration log continues to record timestamped settings snapshots.
+4. Turn experiment recording off when the test ends.
 
-Keep each test period as stable as practical. For useful comparisons, use complete seven-day blocks (or preferably 14-day blocks if household hot-water use varies substantially), and avoid changing several thermostat settings halfway through a test. Keep occupancy and hot-water habits broadly comparable between periods.
+For useful gas comparisons, keep each test stable for at least 14 days where practical. Avoid changing several thermostat settings halfway through a test. Keep occupancy and hot-water habits broadly comparable between periods. Compare complete days only.
 
 ## Temperature sensors used
 
-- `sensor.tstat_838e9c_current_temperature`: original T6 living-room temperature; retained for reference and fallback.
-- `sensor.meter_4a50_temperature`: faster-refreshing living-room SwitchBot beside the T6. This is the preferred living-room reference for room-temperature differences; the T6 reading remains visible alongside it.
-- `sensor.meter_7376_temperature`: actual outdoor thermometer on the rear side. This is the default selected source for outdoor long-term statistics and HDD comparisons.
-- `sensor.meter_3826_temperature`: rear corner of the fully glazed extension, tracked separately and compared with the trusted living-room reference.
-- `sensor.miaomiaoce_t2_da88_temperature`: big bedroom.
-- `sensor.miaomiaoce_t2_8089_temperature`: Eva bedroom.
-- `sensor.meter_53c4`: small-bedroom SwitchBot.
+- sensor.tstat_838e9c_current_temperature: original T6 living-room temperature; retained for reference and fallback in the weekly view.
+- sensor.meter_4a50_temperature: faster-refreshing living-room SwitchBot beside the T6. This is the preferred living-room reference.
+- sensor.meter_7376_temperature: actual outdoor thermometer on the rear side; used for HDD.
+- sensor.meter_3826_temperature: rear corner of the fully glazed extension.
+- sensor.miaomiaoce_t2_da88_temperature: big bedroom.
+- sensor.miaomiaoce_t2_8089_temperature: Eva bedroom.
+- sensor.meter_53c4: small-bedroom SwitchBot.
 
-In the 15-minute table, bedroom and glass-extension differences are calculated against `sensor.meter_4a50_temperature`. The T6 is used as a fallback only for slots where the SwitchBot reference has no recorded value; the CSV identifies which reference was used. The outdoor value follows the configured outdoor thermometer, with the rear sensor as its default/fallback. The actual rear sensor is also included as a separate field in the CSV.
+## Installation / update
 
-## Gas measurement and comparison
+1. Copy heating-study-history-card.js into Home Assistant's /config/www/ directory, overwriting the previous file. Keep one Lovelace resource for /local/heating-study-history-card.js as a JavaScript module.
+2. Copy heating_study_logger.py into /config/heating_study_logger.py.
+3. Replace the active Energy package with Energy/slimmelezer_habits.yaml. This adds the archive sampling/pruning automations, the summary sensor and a Recorder exclusion for sensor.heating_study_archive.
+4. Replace the active Heating Study dashboard YAML with heating-study.yaml.
+5. Restart Home Assistant so the package and command-line sensor are loaded.
+6. Update the existing Lovelace resource URL with a new cache-busting query string, for example /local/heating-study-history-card.js?v=20261214-1. Do not add a duplicate resource.
+7. Hard-refresh the Home Assistant browser. In Chrome on Windows, use Ctrl+Shift+R or Ctrl+F5.
 
-- **The measured household gas meter is the primary gas metric.** The Heating Study no longer allocates gas to heating, idle, home/away, overnight, boost or window modes.
-- The gas meter normally refreshes approximately once per hour. The 15-minute table therefore does not calculate gas per 15-minute slot. Each daily summary uses the cumulative meter reading at or before the local midnight boundaries and shows how old the boundary readings were. The resulting daily value is an approximate calendar-day delta, not a falsely precise 15-minute measurement.
-- The daily table separately reports approximate T6 heating hours and the share of those heating slots by active thermostat mode. These are operational context only; no m³ is attributed to them.
-- Week/month comparisons report the measured total gas delta, average measured gas per day, mean indoor/outdoor temperatures and measured total gas per HDD. HDD is shown only when every day in the selected period has a valid outdoor mean.
-- An optional **background-gas baseline** can be entered in m³/day. Keep it at zero until you have measured a representative low/no-space-heating baseline over several days. When entered, the comparison also shows gas above that baseline. This is a secondary view only; the measured total gas remains the primary result. Do not treat shower/cooking gas as a precise fixed subtraction.
-- The Energy package retains its older general heating/idle time-weighted helper sensors for existing Energy-dashboard/history uses. They are estimates and are not used by this Heating Study.
+The legacy heating_study_dashboard.yaml remains in the folder. The recommended active dashboard is heating-study.yaml.
 
-## History and database
+## Existing energy attribution sensors
 
-The detailed table is limited to the latest seven days of Recorder history. The comparison view uses Home Assistant long-term statistics, so there is no need to increase global Recorder retention. Long-term comparison statistics begin accumulating as eligible sensors report; Home Assistant cannot backfill statistics for the period before a sensor was added or made eligible.
-
-## Recent thermometer additions
-
-Added 2026-11-30:
-- Living-room reference: `sensor.meter_4a50_temperature`.
-- Rear outdoor thermometer: `sensor.meter_7376_temperature`.
-- Glass-extension rear-corner thermometer: `sensor.meter_3826_temperature`.
-
-All three are included in the weekly data and CSV export, and where long-term statistics are available they are included in period comparisons.
+The Energy package retains its older time-weighted helper sensors for existing Energy-dashboard/history uses. They are estimates and are not used to calculate gas per Heating Study mode. The Heating Study archive records the actual whole-house gas meter and thermostat operating context separately.
