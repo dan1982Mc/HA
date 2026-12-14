@@ -49,13 +49,13 @@ views:
           - entity: climate.tstat_838e9c_lyric_t6_thermostat
             name: T6 thermostat
 
-  - title: Period comparison
+  - title: Comparisons
     path: comparison
     icon: mdi:chart-box-multiple
     type: panel
     cards:
       - type: custom:heating-study-comparison-card
-        title: Compare weeks and months
+        title: Compare gas use, experiments and heating modes
         heating_degree_day_base: 18
 
   - title: Experiment settings
