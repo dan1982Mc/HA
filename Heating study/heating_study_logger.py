@@ -40,7 +40,9 @@ def parse_datetime(value: str) -> datetime:
     parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         parsed = parsed.astimezone()
-    return parsed.astimezone()
+    # Keep the offset supplied by Home Assistant. Converting to the container's
+    # local timezone could shift calendar dates if the host runs in UTC.
+    return parsed
 
 
 def safe_number(value: object) -> float | None:
