@@ -4527,7 +4527,7 @@ command_line:
       unique_id: heating_study_archive
       command: "python3 /config/heating_study_logger.py summary"
       command_timeout: 45
-      scan_interval: 900
+      scan_interval: 3600
       unit_of_measurement: days
       icon: mdi:archive-clock
       value_template: "{{ value_json.archive_days | int(0) }}"
