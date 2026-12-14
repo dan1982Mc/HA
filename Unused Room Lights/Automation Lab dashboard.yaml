@@ -11,7 +11,7 @@ views:
               # Unused Room Lights
               Development and troubleshooting controls. Each room has an independent timeout.
     
-              **Dry-run is ON by default.** In dry-run mode the automation writes the decision to the Logbook but does not switch lights off. Turn Dry-run OFF to enable real switch-off actions.
+              **Dry-run is OFF by default.** With Master enable ON, eligible rooms can switch their lights off automatically. Turn Dry-run ON temporarily to test decisions in the Logbook without sending light commands. Dry-run resets to OFF after a Home Assistant restart.
     
               Countdown/status sensors refresh once per minute. Changing a timeout recalculates the remaining time without editing or reloading the automation.
     
