@@ -53,7 +53,7 @@ The snapshot stores:
 - Experiment name and whether experiment recording was active.
 - Thermostat target, outdoor temperature, living-room reference, three bedrooms and glass-extension temperature.
 
-The CSV is the durable source of truth. A command-line sensor exposes compact daily summaries to the comparison card. That summary sensor is excluded from Recorder so its 400-day attribute profile is not repeatedly written to the main Home Assistant database. This does not change global Recorder retention for the other sensors.
+The CSV is the durable source of truth. A command-line sensor exposes compact daily summaries to the comparison card and refreshes hourly; the raw archive still records every 15 minutes. The summary includes an explicit row for every calendar date between the first and last sample, including dates with no valid samples. That prevents a missing day from silently disappearing from a month or week comparison. The summary sensor is excluded from Recorder so its 400-day attribute profile is not repeatedly written to the main Home Assistant database. This does not change global Recorder retention for the other sensors.
 
 The archive is pruned weekly to retain 400 days. Include /config/heating_study/ in Home Assistant backups.
 
@@ -61,7 +61,7 @@ The archive is pruned weekly to retain 400 days. Include /config/heating_study/ 
 
 A daily record is complete when at least 95% of the expected 15-minute time is covered by valid adjacent samples. Gaps are not interpolated. Days that fail this threshold remain in the archive summary but are excluded from comparisons.
 
-Daily gas is calculated from cumulative meter snapshots around local midnight. A boundary is accepted only when the nearest archive sample is within 90 minutes and the gas meter's latest report is no more than 120 minutes old. Both daily boundaries must be valid and the meter must not have decreased. The gas meter updates approximately hourly, so daily gas values are approximate and the age of the boundary reports is retained in the archive. A day without two valid boundaries is excluded from gas totals but may still contribute to temperature/runtime comparisons.
+Daily gas is calculated from cumulative meter snapshots around local midnight. A boundary is accepted only when the nearest archive sample is within 90 minutes and the gas meter's latest report is no more than 120 minutes old. Both daily boundaries must be valid and the meter must not have decreased. The gas meter updates approximately hourly, so daily gas values are approximate and the age of the boundary reports is retained in the archive. A day without two valid boundaries is excluded from gas totals but may still contribute to temperature/runtime comparisons. A week, month or experiment gas total is shown only when every expected day has complete sample coverage and valid gas boundaries; otherwise the total is blank instead of summing a misleading subset. Average gas per valid day and valid-day counts remain visible.
 
 Heating degree days are only calculated when outdoor-temperature coverage is at least 95% of the day's covered time. HDD is the sum of max(0, 18°C - daily mean outdoor temperature) for each eligible day.
 
