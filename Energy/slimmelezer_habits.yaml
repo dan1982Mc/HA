@@ -4004,7 +4004,10 @@ automation:
                 "timestamp": now().isoformat(),
                 "gas_meter_m3": states('sensor.slimmelezer_mini_gas_consumed'),
                 "gas_meter_reported_at": (
-                  as_local(states.sensor.slimmelezer_mini_gas_consumed.last_updated).isoformat()
+                  as_local(
+                    states.sensor.slimmelezer_mini_gas_consumed.last_reported
+                    or states.sensor.slimmelezer_mini_gas_consumed.last_updated
+                  ).isoformat()
                   if states.sensor.slimmelezer_mini_gas_consumed is not none else ""
                 ),
                 "hvac_action": state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') or "unknown",
