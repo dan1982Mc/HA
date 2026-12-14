@@ -929,7 +929,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
         small:mean("bedroom_small_mean_c"),glass:mean("glass_mean_c"),
       },
       days:days,gasDays:gasDays,gas:gas,
-      gasPerDay:gas!==null && gasDays?gas/gasDays:null,
+      gasPerDay:gasSum!==null && gasDays?gasSum/gasDays:null,
       hdd:hdd,hddGasDays:hddRows.length,
       gasPerHdd:gasSum!==null && hdd!==null && hddRows.length===gasDays && hdd>0?gasSum/hdd:null,
       coverage:average(selected.map(row=>Number(row.coverage_percent)).filter(Number.isFinite)),
@@ -997,6 +997,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       this._metric("Measured gas per HDD",a.gasPerHdd,b.gasPerHdd,"m³/HDD",4),
       this._metric("Heating degree days · 18°C base",a.hdd,b.hdd,"HDD",1),
       this._metric("Days with valid gas boundaries",a.gasDays,b.gasDays,"days",0),
+      this._metric("Days with both gas and HDD",a.hddGasDays,b.hddGasDays,"days",0),
       this._metric("Complete data days",a.days,b.days,"days",0),
     ];
     if (a.gasPerHdd!==null && b.gasPerHdd!==null && a.gasPerHdd>0) {
@@ -1057,7 +1058,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
     this._lastMetrics=metrics;
     const energyLabels=[
       "Measured household gas","Average gas per valid day","Measured gas per HDD",
-      "Heating degree days · 18°C base","Days with valid gas boundaries","Complete data days",
+      "Heating degree days · 18°C base","Days with valid gas boundaries","Days with both gas and HDD","Complete data days",
       "Change in household gas/HDD vs A","Gas above observed background · A",
       "Gas above observed background · B","Weather-adjusted saving during B",
       "Expected B gas at A's weather-normalised intensity",
@@ -1123,10 +1124,15 @@ class HeatingStudyComparisonCard extends HTMLElement {
           throw new Error("Select a date range and two different experiment runs.");
         const end=new Date(endInput); end.setDate(end.getDate()+1);
         const from=this._dateKey(start),to=this._dateKey(end);
-        const rowsA=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expA && row.date>=from && row.date<to);
-        const rowsB=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expB && row.date>=from && row.date<to);
-        const a=this._aggregate(rowsA,from,to,rowsA.length);
-        const b=this._aggregate(rowsB,from,to,rowsB.length);
+        const observedRowsA=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expA && row.date>=from && row.date<to);
+        const observedRowsB=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expB && row.date>=from && row.date<to);
+        // Use only full days that are stably inside the selected experiment.
+        // Transition/incomplete days still count against full-period gas
+        // coverage, preventing a mixed day from being credited to one test.
+        const stableRowsA=observedRowsA.filter(row=>row.experiment_id===expA);
+        const stableRowsB=observedRowsB.filter(row=>row.experiment_id===expB);
+        const a=this._aggregate(stableRowsA,from,to,observedRowsA.length);
+        const b=this._aggregate(stableRowsB,from,to,observedRowsB.length);
         const metrics=this._energyMetrics(a,b).concat(this._performanceMetrics(a,b));
         this._renderResults(
           "Experiment comparison",
