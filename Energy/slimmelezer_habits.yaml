@@ -3982,6 +3982,61 @@ automation:
                 data:
                   value: "{{ gas_coverage_days }}"
 
+
+  - id: heating_study_archive_15min
+    alias: Heating Study - Archive operating data every 15 minutes
+    description: >-
+      Writes a durable 15-minute snapshot of the gas meter, thermostat mode,
+      experiment and room temperatures. It does not allocate household gas
+      to heating modes.
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          archive_payload: >-
+            {{
+              {
+                "timestamp": now().isoformat(),
+                "gas_meter_m3": states('sensor.slimmelezer_mini_gas_consumed'),
+                "gas_meter_reported_at": (
+                  as_local(states.sensor.slimmelezer_mini_gas_consumed.last_updated).isoformat()
+                  if states.sensor.slimmelezer_mini_gas_consumed is not none else ""
+                ),
+                "hvac_action": state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'hvac_action') or "unknown",
+                "heating_mode": states('input_select.energy_gas_previous_control_mode'),
+                "experiment": states('input_text.heating_study_experiment_name'),
+                "experiment_active": is_state('input_boolean.heating_study_experiment_active', 'on'),
+                "target_c": state_attr('climate.tstat_838e9c_lyric_t6_thermostat', 'temperature'),
+                "outdoor_c": states('sensor.meter_7376_temperature'),
+                "living_c": states('sensor.meter_4a50_temperature'),
+                "bedroom_big_c": states('sensor.miaomiaoce_t2_da88_temperature'),
+                "bedroom_eva_c": states('sensor.miaomiaoce_t2_8089_temperature'),
+                "bedroom_small_c": states('sensor.meter_53c4'),
+                "glass_c": states('sensor.meter_3826_temperature')
+              } | to_json | base64_encode
+            }}
+      - action: shell_command.heating_study_append_15min
+        data:
+          payload: "{{ archive_payload }}"
+  - id: heating_study_archive_prune_weekly
+    alias: Heating Study - Retain 400 days of archive data
+    description: Removes archived snapshots older than 400 days; does not affect Recorder history.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "03:23:00"
+    conditions:
+      - condition: time
+        weekday:
+          - sun
+    actions:
+      - action: shell_command.heating_study_prune_15min
+
 sensor:
   - platform: history_stats
     name: Energy Heating Hours Today
@@ -4411,6 +4466,9 @@ shell_command:
     "{{ current_meter_kwh }}" "{{ previous_meter_kwh }}"
     "{{ interval_start }}" "{{ interval_end }}"
   solar_energy_prune_15min: python3 /config/solar_energy_logger.py prune
+  heating_study_append_15min: >-
+    python3 /config/heating_study_logger.py append "{{ payload }}"
+  heating_study_prune_15min: python3 /config/heating_study_logger.py prune
 
 # ------------------------------------------------------------
 # SOLAR ELECTRICITY TIME-OF-DAY AVERAGES
@@ -4460,5 +4518,34 @@ command_line:
         - average_daily_max_15min_demand_w
         - peak_power_by_period
 
+
+  - sensor:
+      name: Heating Study Archive
+      unique_id: heating_study_archive
+      command: "python3 /config/heating_study_logger.py summary"
+      command_timeout: 45
+      scan_interval: 900
+      unit_of_measurement: days
+      icon: mdi:archive-clock
+      value_template: "{{ value_json.archive_days | int(0) }}"
+      json_attributes:
+        - archive_days
+        - archive_first_date
+        - archive_last_date
+        - last_sample_at
+        - sample_count
+        - valid_intervals
+        - gap_intervals
+        - daily_profile
+
 # Import the retained solar CSV profile as native stacked-chart statistics.
 solar_energy: {}
+
+
+# Keep the large Heating Study archive feed out of Recorder. The CSV in
+# /config/heating_study remains the durable source of truth; the command-line
+# sensor reloads its compact daily summaries after startup and on refresh.
+recorder:
+  exclude:
+    entities:
+      - sensor.heating_study_archive
