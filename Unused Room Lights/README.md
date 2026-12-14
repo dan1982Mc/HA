@@ -43,9 +43,9 @@ This folder contains a development package and a separate YAML dashboard for the
 ## Initial settings and safe testing
 
 - Master enable: OFF on first installation (enable it manually after checking the sensors)
-- Dry-run: ON by default
+- Dry-run: OFF by default; it resets to OFF after every Home Assistant restart.
 - Dry-run writes a Logbook entry describing what would be switched off; it does not switch the lights off.
-- Turn Dry-run OFF only after verifying the room sensor assignments and timeout behaviour.
+- Keep Dry-run OFF for normal operation. Turn it ON temporarily to test decisions without sending light commands.
 - The one-time initializer sets the original timeout values on first installation: Kitchen 15 min; Small bedroom 20 min; Bathroom 20 min; Big bedroom 20 min; Dining 15 min; Hallway/Eva evening lights 3 min; Living area 30 min; Eva bedroom 20 min.
 - Each timeout can be adjusted from 1 to 60 minutes. The dashboard sliders are the single source of truth used by both the countdown/readiness sensors and the master automation.
 - The initializer runs after Home Assistant startup or within one minute after a YAML quick reload. It records completion in `input_boolean.unused_room_lights_timeouts_initialized`. This helper has no fixed initial value, so it restores its state across restarts. Once ON, the initializer will not overwrite manually adjusted timeout values.
