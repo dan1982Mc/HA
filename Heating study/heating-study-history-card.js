@@ -761,12 +761,13 @@ class HeatingStudyComparisonCard extends HTMLElement {
   _experimentOptions() {
     const found = new Map();
     for (const row of this._profile()) {
-      if (!row.experiment_id || !row.experiment) continue;
-      if (!found.has(row.experiment_id)) {
-        found.set(row.experiment_id,{
-          id:row.experiment_id,
+      const runId=row.experiment_run_id || row.experiment_id;
+      if (!runId || !row.experiment) continue;
+      if (!found.has(runId)) {
+        found.set(runId,{
+          id:runId,
           name:visibleExperimentLabel(row.experiment) || row.experiment,
-          runStart:row.experiment_id.split("|").slice(1).join("|"),
+          runStart:runId.split("|").slice(1).join("|"),
         });
       }
     }
@@ -891,14 +892,23 @@ class HeatingStudyComparisonCard extends HTMLElement {
     update("mode-b",modes,x=>x,x=>this._modeLabel(x));
   }
 
-  _aggregate(records,startDate,endDate) {
+  _dayCount(startDate,endDate) {
+    const start=this._parseDate(startDate),end=this._parseDate(endDate);
+    if (!start || !end || end<=start) return 0;
+    let count=0;
+    for (const cursor=new Date(start); cursor<end; cursor.setDate(cursor.getDate()+1)) count++;
+    return count;
+  }
+
+  _aggregate(records,startDate,endDate,requiredDays) {
     const selected=records.filter(row=>row.complete===true && row.date>=startDate && row.date<endDate);
     const gasRows=selected.filter(row=>row.gas_valid===true && Number.isFinite(Number(row.gas_m3)));
     const gasSum=gasRows.length?gasRows.reduce((sum,row)=>sum+Number(row.gas_m3),0):null;
     // Do not present a partial collection of daily deltas as the total for a
     // calendar period or experiment. The full-period total requires every
     // selected complete day to have both valid meter boundaries.
-    const gas=selected.length>0 && gasRows.length===selected.length?gasSum:null;
+    const expectedDays=requiredDays===undefined?selected.length:requiredDays;
+    const gas=expectedDays>0 && selected.length===expectedDays && gasRows.length===expectedDays?gasSum:null;
     const hddRows=gasRows.filter(row=>row.hdd18!==null && row.hdd18!==undefined && Number.isFinite(Number(row.hdd18)));
     const hdd=hddRows.length?hddRows.reduce((sum,row)=>sum+Number(row.hdd18),0):null;
     const mean=key=>{
@@ -1113,8 +1123,10 @@ class HeatingStudyComparisonCard extends HTMLElement {
           throw new Error("Select a date range and two different experiment runs.");
         const end=new Date(endInput); end.setDate(end.getDate()+1);
         const from=this._dateKey(start),to=this._dateKey(end);
-        const a=this._aggregate(profile.filter(row=>row.experiment_id===expA),from,to);
-        const b=this._aggregate(profile.filter(row=>row.experiment_id===expB),from,to);
+        const rowsA=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expA && row.date>=from && row.date<to);
+        const rowsB=profile.filter(row=>(row.experiment_run_id || row.experiment_id)===expB && row.date>=from && row.date<to);
+        const a=this._aggregate(rowsA,from,to,rowsA.length);
+        const b=this._aggregate(rowsB,from,to,rowsB.length);
         const metrics=this._energyMetrics(a,b).concat(this._performanceMetrics(a,b));
         this._renderResults(
           "Experiment comparison",
@@ -1131,8 +1143,10 @@ class HeatingStudyComparisonCard extends HTMLElement {
         if (startA.getTime()===startB.getTime()) throw new Error("Select two different calendar periods.");
         inputA.value=this._dateKey(startA); inputB.value=this._dateKey(startB);
         const endA=this._periodEnd(startA,grain),endB=this._periodEnd(startB,grain);
-        const a=this._aggregate(profile,this._dateKey(startA),this._dateKey(endA));
-        const b=this._aggregate(profile,this._dateKey(startB),this._dateKey(endB));
+        const fromA=this._dateKey(startA),toA=this._dateKey(endA);
+        const fromB=this._dateKey(startB),toB=this._dateKey(endB);
+        const a=this._aggregate(profile,fromA,toA,this._dayCount(fromA,toA));
+        const b=this._aggregate(profile,fromB,toB,this._dayCount(fromB,toB));
         const metrics=this._energyMetrics(a,b).concat(this._performanceMetrics(a,b));
         this._renderResults(
           "Calendar period comparison",
