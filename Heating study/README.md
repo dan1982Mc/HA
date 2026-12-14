@@ -97,6 +97,7 @@ For useful gas comparisons, keep each test stable for at least 14 days where pra
 1. Copy heating-study-history-card.js into Home Assistant's /config/www/ directory, overwriting the previous file. Keep one Lovelace resource for /local/heating-study-history-card.js as a JavaScript module.
 2. Copy heating_study_logger.py into /config/heating_study_logger.py.
 3. Replace the active Energy package with Energy/slimmelezer_habits.yaml. This adds the archive sampling/pruning automations, the summary sensor and a Recorder exclusion for sensor.heating_study_archive.
+3a. If Recorder already has an exclude section elsewhere in your Home Assistant configuration, merge sensor.heating_study_archive into that existing exclude.entities list instead of defining a second exclude section. The package merge rules require overlapping non-list keys to be defined only once.
 4. Replace the active Heating Study dashboard YAML with heating-study.yaml.
 5. Restart Home Assistant so the package and command-line sensor are loaded.
 6. Update the existing Lovelace resource URL with a new cache-busting query string, for example /local/heating-study-history-card.js?v=20261214-1. Do not add a duplicate resource.
