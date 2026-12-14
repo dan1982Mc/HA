@@ -4227,7 +4227,7 @@
       id: recheck
     - trigger: homeassistant
       event: start
-      id: recheck
+      id: startup_recheck
     - trigger: state
       entity_id: input_boolean.unused_room_lights_enabled
       to: "on"
@@ -4365,12 +4365,17 @@
                   - light.eva_bedroom_light
                 timeout_minutes: "{{ states('input_number.unused_room_lights_eva_bedroom_minutes') | int(20) }}"
 
-        # Recheck all eligible rooms when the master is re-enabled or
-        # dry-run is switched OFF, so already-ready rooms are not missed.
+        # Recheck ready rooms when the master is re-enabled, Dry-run is
+        # switched OFF, the automation is enabled, or Home Assistant starts.
         - conditions:
-            - condition: trigger
-              id: recheck
+            - condition: template
+              value_template: "{{ trigger.id in ['recheck', 'startup_recheck'] }}"
           sequence:
+            - if:
+                - condition: trigger
+                  id: startup_recheck
+              then:
+                - delay: "00:00:30"
             - if:
                 - condition: state
                   entity_id: binary_sensor.unused_room_lights_kitchen_ready
