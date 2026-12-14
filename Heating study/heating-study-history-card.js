@@ -850,7 +850,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       '</div>' +
       '<div id="status" class="status">Choose a comparison and analyse the archived data.</div>' +
       '<div id="results"></div><div id="room-details"></div>' +
-      '<p class="note">Gas is the measured whole-house meter total, including hot water and cooking. It is never apportioned to heating modes. Daily gas values use meter snapshots around local midnight; the gas meter updates approximately hourly, so boundary values are approximate. Days with incomplete sample coverage or stale/missing boundary readings are excluded from gas totals. Weather normalization uses HDD with an 18°C base. Gas/HDD is a household intensity indicator, not pure space-heating efficiency. An absolute weather-adjusted saving estimate is shown only when the observed background-gas baseline has been configured.</p>' +
+      '<p class="note">Gas is the measured whole-house meter total, including hot water and cooking. It is never apportioned to heating modes. Daily gas values use meter snapshots around local midnight; the gas meter updates approximately hourly, so boundary values are approximate. A period gas total is shown only when every expected day has complete samples and valid gas boundaries; otherwise it is shown as — rather than summing a partial period. Average gas per valid day and the valid-day counts remain visible. Weather normalization uses HDD with an 18°C base. Gas/HDD is a household intensity indicator, not pure space-heating efficiency. An absolute weather-adjusted saving estimate is shown only when the observed background-gas baseline has been configured.</p>' +
       '</div></ha-card>';
 
     this._controlsReady=true;
