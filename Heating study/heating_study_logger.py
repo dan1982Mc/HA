@@ -207,8 +207,10 @@ def _boundary_reading(rows: list[dict[str, Any]], boundary: datetime) -> tuple[f
             meter = row["gas"]
             if distance <= 90 * 60 and meter is not None:
                 reported = row["gas_reported"] or stamp
-                age = max(0, int((boundary - reported).total_seconds() / 60))
-                return meter, age
+                report_age_seconds = (boundary - reported).total_seconds()
+                if 0 <= report_age_seconds <= 120 * 60:
+                    age = max(0, int(report_age_seconds / 60))
+                    return meter, age
     return None
 
 
