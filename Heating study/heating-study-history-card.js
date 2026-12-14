@@ -833,7 +833,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
           '<label>Period B<input id="period-b" type="date" value="' + this._dateKey(latest) + '"></label>' +
         '</div>' +
         '<div id="experiment-controls" class="control-group" hidden>' +
-          '<label>Date from<input id="experiment-from" type="date" value="' + this._dateKey(rangeStart) + '"></label>' +
+          '<label>Date from<input id="experiment-from" type="date" value="' + this._escape(archive.first || this._dateKey(rangeStart)) + '"></label>' +
           '<label>Date to<input id="experiment-to" type="date" value="' + this._dateKey(latestDate) + '"></label>' +
           '<label>Experiment A<select id="experiment-a">' + this._options(experiments,x=>x.id,x=>x.name+" · "+x.runStart,expA) + '</select></label>' +
           '<label>Experiment B<select id="experiment-b">' + this._options(experiments,x=>x.id,x=>x.name+" · "+x.runStart,expB) + '</select></label>' +
