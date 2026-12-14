@@ -894,7 +894,11 @@ class HeatingStudyComparisonCard extends HTMLElement {
   _aggregate(records,startDate,endDate) {
     const selected=records.filter(row=>row.complete===true && row.date>=startDate && row.date<endDate);
     const gasRows=selected.filter(row=>row.gas_valid===true && Number.isFinite(Number(row.gas_m3)));
-    const gas=gasRows.length?gasRows.reduce((sum,row)=>sum+Number(row.gas_m3),0):null;
+    const gasSum=gasRows.length?gasRows.reduce((sum,row)=>sum+Number(row.gas_m3),0):null;
+    // Do not present a partial collection of daily deltas as the total for a
+    // calendar period or experiment. The full-period total requires every
+    // selected complete day to have both valid meter boundaries.
+    const gas=selected.length>0 && gasRows.length===selected.length?gasSum:null;
     const hddRows=gasRows.filter(row=>row.hdd18!==null && row.hdd18!==undefined && Number.isFinite(Number(row.hdd18)));
     const hdd=hddRows.length?hddRows.reduce((sum,row)=>sum+Number(row.hdd18),0):null;
     const mean=key=>{
@@ -917,7 +921,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       days:days,gasDays:gasDays,gas:gas,
       gasPerDay:gas!==null && gasDays?gas/gasDays:null,
       hdd:hdd,hddGasDays:hddRows.length,
-      gasPerHdd:gas!==null && hdd!==null && hddRows.length===gasDays && hdd>0?gas/hdd:null,
+      gasPerHdd:gasSum!==null && hdd!==null && hddRows.length===gasDays && hdd>0?gasSum/hdd:null,
       coverage:average(selected.map(row=>Number(row.coverage_percent)).filter(Number.isFinite)),
       heatingHoursPerDay:days?selected.reduce((sum,row)=>sum+Number(row.heating_hours || 0),0)/days:null,
       target:mean("target_mean_c"),living:mean("living_mean_c"),
