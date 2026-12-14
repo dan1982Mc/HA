@@ -149,7 +149,6 @@ input_text:
     name: Heating Study experiment name
     max: 60
     mode: text
-    initial: Baseline
   heating_study_outdoor_sensor_entity:
     name: Heating Study outdoor thermometer entity
     max: 100
