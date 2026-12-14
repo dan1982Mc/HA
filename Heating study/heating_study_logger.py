@@ -205,11 +205,10 @@ def _boundary_reading(rows: list[dict[str, Any]], boundary: datetime) -> tuple[f
         if stamp <= boundary:
             distance = (boundary - stamp).total_seconds()
             meter = row["gas"]
-            if distance <= 20 * 60 and meter is not None:
+            if distance <= 90 * 60 and meter is not None:
                 reported = row["gas_reported"] or stamp
                 age = max(0, int((boundary - reported).total_seconds() / 60))
                 return meter, age
-            return None
     return None
 
 
@@ -315,11 +314,13 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
 
     all_dates = sorted(buckets)
     daily_profile: list[dict[str, Any]] = []
-    by_date = {sample["date"]: sample for sample in samples}
+    samples_by_date: dict[Any, list[dict[str, Any]]] = defaultdict(list)
+    for sample in samples:
+        samples_by_date[sample["date"]].append(sample)
     for day in all_dates:
         bucket = buckets[day]
-        day_samples = [sample for sample in samples if sample["date"] == day]
-        next_day_samples = [sample for sample in samples if sample["date"] > day]
+        day_samples = samples_by_date.get(day, [])
+        next_day_samples = samples_by_date.get(day + timedelta(days=1), [])
         if day_samples and next_day_samples:
             offset_start = day_samples[0]["dt"].utcoffset() or timedelta(0)
             offset_end = next_day_samples[0]["dt"].utcoffset() or timedelta(0)
