@@ -992,8 +992,8 @@ views:
                       if (active > 0) return 'OCCUPIED · ' + active + ' motion sensor(s) detect activity';
                       return 'OCCUPIED · positive occupancy signal';
                     }
-                    if (status === 'checking_empty') return 'CHECKING EMPTY · Dan away + all six motion sensors clear; 10-minute confirmation running';
-                    if (status === 'empty') return 'EMPTY CONFIRMED · Dan away + no motion for 10 minutes';
+                    if (status === 'checking_empty') return 'CHECKING EMPTY · Dan away + all six motion sensors clear; 25-minute confirmation running';
+                    if (status === 'empty') return 'EMPTY CONFIRMED · Dan away + no motion for 25 minutes';
                     if (status === 'sensor_issue') return 'SENSOR ISSUE · Dan presence ' + dan + '; motion coverage ' + online + '/6 online';
                     return 'STATUS INITIALIZING · ' + (status ?? 'unknown');
                   ]]]
@@ -1015,7 +1015,7 @@ views:
                               - entity: sensor.energy_house_occupancy_status
                                 name: Occupancy status (occupied / checking / empty / sensor issue)
                               - entity: binary_sensor.energy_house_empty
-                                name: Confirmed empty (10-minute motion-free confirmation)
+                                name: Confirmed empty (25-minute motion-free confirmation)
                               - entity: sensor.energy_house_empty_hours_today
                                 name: Empty hours today
                               - entity: sensor.energy_house_empty_check
@@ -1065,11 +1065,11 @@ views:
                                any monitored motion sensor detects activity.
 
                                CHECKING EMPTY = Dan reports away and all six motion
-                               sensors are clear; the 10-minute no-motion confirmation
+                               sensors are clear; the 25-minute no-motion confirmation
                                is still running. This is NOT reported as occupied.
 
                                EMPTY = Dan reports away and all six motion sensors have
-                               remained clear for 10 continuous minutes.
+                               remained clear for 25 continuous minutes.
 
                                SENSOR ISSUE = Dan presence or at least one required
                                motion sensor is unavailable. The thermostat safely
