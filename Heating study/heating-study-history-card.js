@@ -662,20 +662,22 @@ window.customCards.push({
 });
 
 
-/* Historical comparison card using Recorder long-term statistics. */
+/* Comparison card backed by the dedicated 400-day Heating Study archive. */
 class HeatingStudyComparisonCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null;
-    this._config = { title: "Heating Study · Period comparison", heatingDegreeDayBase: 18 };
+    this._config = { title: "Heating Study · Comparison", heatingDegreeDayBase: 18 };
     this._loading = false;
     this._lastFetch = 0;
+    this._controlsReady = false;
+    this._lastMetrics = [];
   }
 
   setConfig(config) {
     this._config = {
-      title: config.title || "Heating Study · Period comparison",
+      title: config.title || "Heating Study · Comparison",
       heatingDegreeDayBase: Number(config.heating_degree_day_base || 18),
     };
     this._render();
@@ -684,343 +686,510 @@ class HeatingStudyComparisonCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (this._config && !this._loading && (!this._lastFetch || Date.now() - this._lastFetch > 300000)) {
-      if (!this.shadowRoot.innerHTML) this._render();
+    if (!this._controlsReady || !this.shadowRoot.innerHTML) {
+      this._render();
+      this._compare();
+    } else if (!this._loading && (!this._lastFetch || Date.now() - this._lastFetch > 300000)) {
+      this._refreshOptions();
       this._compare();
     }
   }
 
-  getCardSize() { return 10; }
+  getCardSize() { return 12; }
 
   _dateKey(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    return date.getFullYear() + "-" + String(date.getMonth()+1).padStart(2,"0") +
+      "-" + String(date.getDate()).padStart(2,"0");
+  }
+
+  _parseDate(value) {
+    const parts = String(value || "").split("-").map(Number);
+    if (parts.length !== 3 || parts.some(v => !v)) return null;
+    const date = new Date(parts[0],parts[1]-1,parts[2]);
+    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   _normaliseStart(date, grain) {
-    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
-    if (grain === "week") start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    const start = new Date(date.getFullYear(),date.getMonth(),date.getDate());
+    if (grain === "week") start.setDate(start.getDate()-((start.getDay()+6)%7));
     else start.setDate(1);
     return start;
   }
 
   _periodEnd(start, grain) {
     const end = new Date(start);
-    if (grain === "week") end.setDate(end.getDate() + 7);
-    else end.setMonth(end.getMonth() + 1);
+    if (grain === "week") end.setDate(end.getDate()+7);
+    else end.setMonth(end.getMonth()+1);
     return end;
   }
 
   _previousStart(start, grain) {
     const previous = new Date(start);
-    if (grain === "week") previous.setDate(previous.getDate() - 7);
-    else previous.setMonth(previous.getMonth() - 1);
+    if (grain === "week") previous.setDate(previous.getDate()-7);
+    else previous.setMonth(previous.getMonth()-1);
     return previous;
   }
 
   _label(start, grain) {
-    const end = this._periodEnd(start, grain);
-    if (grain === "month") return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(start);
-    const last = new Date(end.getTime() - 1);
-    return `${start.toLocaleDateString()} – ${last.toLocaleDateString()}`;
+    const end = new Date(this._periodEnd(start,grain).getTime()-86400000);
+    if (grain === "month") return new Intl.DateTimeFormat(undefined,{month:"long",year:"numeric"}).format(start);
+    return start.toLocaleDateString() + " – " + end.toLocaleDateString();
   }
-
-  _dateFromInput(value, grain) {
-    const parts = String(value || "").split("-").map(Number);
-    if (parts.length !== 3 || parts.some((v) => !v)) return null;
-    return this._normaliseStart(new Date(parts[0], parts[1] - 1, parts[2]), grain);
-  }
-
-  _format(value, unit = "") {
-    if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
-    return `${Number(value).toFixed(2)}${unit ? " " + unit : ""}`;
-  }
-
-  _rowFor(data, statisticId, start) {
-    const rows = data?.[statisticId] || [];
-    const wanted = this._dateKey(start);
-    return rows.find((row) => {
-      const date = new Date(typeof row.start === "number" ? row.start : Date.parse(row.start));
-      return Number.isFinite(date.getTime()) && this._dateKey(date) === wanted;
-    }) || null;
-  }
-
-  _value(data, id, start, field) {
-    const value = this._rowFor(data, id, start)?.[field];
-    return value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
-  }
-
-  _metric(label, a, b, unit = "") {
-    const diff = a !== null && b !== null ? b - a : null;
-    return { label, a: this._format(a, unit), b: this._format(b, unit), diff: this._format(diff, unit) };
-  }
-
-  _statisticIds() {
-    return [
-      "sensor.slimmelezer_mini_gas_consumed",
-      "sensor.heating_study_target_temperature",
-      "sensor.tstat_838e9c_current_temperature",
-      "sensor.meter_4a50_temperature",
-      "sensor.meter_7376_temperature",
-      "sensor.meter_3826_temperature",
-      "sensor.miaomiaoce_t2_da88_temperature",
-      "sensor.miaomiaoce_t2_8089_temperature",
-      "sensor.meter_53c4",
-    ];
-  }
-
-  _render() {
-    const today = new Date();
-    const currentWeek = this._normaliseStart(today, "week");
-    const latestCompleteWeek = this._previousStart(currentWeek, "week");
-    const priorCompleteWeek = this._previousStart(latestCompleteWeek, "week");
-    this.shadowRoot.innerHTML = `${this._styles()}
-      <ha-card><div class="card">
-        <div class="eyebrow">LONG-TERM RECORDER STATISTICS</div>
-        <h2>${this._escape(this._config.title)}</h2>
-        <div class="controls">
-          <label>Period type<select id="grain"><option value="week">Week</option><option value="month">Month</option></select></label>
-          <label>Period A<input id="period-a" type="date" value="${this._dateKey(priorCompleteWeek)}"></label>
-          <label>Period B<input id="period-b" type="date" value="${this._dateKey(latestCompleteWeek)}"></label>
-          <button id="compare" class="primary" type="button">Compare periods</button>
-          <button id="export" type="button">↓ CSV</button>
-        </div>
-        <div id="status" class="status">Choose two weeks or months and compare.</div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Metric</th><th id="period-a-heading">Period A</th><th id="period-b-heading">Period B</th><th>Difference (B − A)</th></tr></thead>
-          <tbody id="results"><tr><td colspan="4" class="muted">Loading statistics…</td></tr></tbody>
-        </table></div>
-        <p class="note">Gas is the measured household meter total; no gas is assigned to heating modes. Gas updates approximately hourly, so compare complete weeks/months rather than interpreting 15-minute rows as gas usage. Gas/HDD uses daily means from the rear-side outdoor thermometer (sensor.meter_7376_temperature; base ${this._config.heatingDegreeDayBase.toFixed(1)}°C). An optional background-gas baseline can be set in Experiment settings; leave it at 0 until you have observed low-heating days. HDD ratios are withheld unless every day has outdoor data.</p>
-      </div></ha-card>`;
-    const grain = this.shadowRoot.getElementById("grain");
-    const a = this.shadowRoot.getElementById("period-a");
-    const b = this.shadowRoot.getElementById("period-b");
-    grain.addEventListener("change", () => {
-      const current = this._normaliseStart(new Date(), grain.value);
-      const latestComplete = this._previousStart(current, grain.value);
-      const priorComplete = this._previousStart(latestComplete, grain.value);
-      a.value = this._dateKey(priorComplete);
-      b.value = this._dateKey(latestComplete);
-      this._compare();
-    });
-    this.shadowRoot.getElementById("compare").addEventListener("click", () => this._compare());
-    this.shadowRoot.getElementById("export").addEventListener("click", () => this._downloadCsv());
-  }
-
-  async _compare() {
-    if (!this._hass || this._loading) return;
-    this._loading = true;
-    const grain = this.shadowRoot.getElementById("grain")?.value || "week";
-    const inputA = this.shadowRoot.getElementById("period-a");
-    const inputB = this.shadowRoot.getElementById("period-b");
-    const startA = this._dateFromInput(inputA.value, grain);
-    const startB = this._dateFromInput(inputB.value, grain);
-    if (!startA || !startB || startA.getTime() === startB.getTime()) {
-      this.shadowRoot.getElementById("status").textContent = "Select two different weeks or months.";
-      this._loading = false;
-      return;
-    }
-    inputA.value = this._dateKey(startA);
-    inputB.value = this._dateKey(startB);
-    const endA = this._periodEnd(startA, grain);
-    const endB = this._periodEnd(startB, grain);
-    const rangeStart = startA < startB ? startA : startB;
-    const rangeEnd = endA > endB ? endA : endB;
-    const queryEnd = new Date(rangeEnd.getTime() - 1);
-    // The rear-side outdoor thermometer is the direct source for comparison and HDD.
-    const outdoorId = "sensor.meter_7376_temperature";
-    const dataIds = this._statisticIds();
-    const requestStats = async (statisticIds, period, types) => {
-      try {
-        return await this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: rangeStart.toISOString(),
-          end_time: queryEnd.toISOString(),
-          statistic_ids: statisticIds,
-          period,
-          types,
-        });
-      } catch {
-        return {};
-      }
-    };
-    const periodDays = (start,end) => {
-      let days = 0;
-      for (let cursor = new Date(start); cursor < end; cursor.setDate(cursor.getDate()+1)) days += 1;
-      return days;
-    };
-    try {
-      const [data,dailyOutdoor] = await Promise.all([
-        this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: rangeStart.toISOString(),
-          end_time: queryEnd.toISOString(),
-          statistic_ids: dataIds,
-          period: grain,
-          types: ["change","mean"],
-        }),
-        requestStats([outdoorId],"day",["mean"]),
-      ]);
-      const get = (id,start,field) => this._value(data,id,start,field);
-      const gasId = "sensor.slimmelezer_mini_gas_consumed";
-      const targetId = "sensor.heating_study_target_temperature";
-      const t6Id = "sensor.tstat_838e9c_current_temperature";
-      const livingId = "sensor.meter_4a50_temperature";
-      const glassId = "sensor.meter_3826_temperature";
-      const bigId = "sensor.miaomiaoce_t2_da88_temperature";
-      const evaId = "sensor.miaomiaoce_t2_8089_temperature";
-      const smallId = "sensor.meter_53c4";
-      const gasA = get(gasId,startA,"change");
-      const gasB = get(gasId,startB,"change");
-      const daysA = periodDays(startA,endA);
-      const daysB = periodDays(startB,endB);
-      const dailyGasA = gasA !== null && daysA > 0 ? gasA/daysA : null;
-      const dailyGasB = gasB !== null && daysB > 0 ? gasB/daysB : null;
-      const backgroundPerDay = Number(this._hass.states?.["input_number.heating_study_background_gas_m3_per_day"]?.state);
-      const background = Number.isFinite(backgroundPerDay) && backgroundPerDay > 0 ? backgroundPerDay : 0;
-      const backgroundGasA = gasA !== null ? Math.max(0,gasA - background*daysA) : null;
-      const backgroundGasB = gasB !== null ? Math.max(0,gasB - background*daysB) : null;
-      const metrics = [
-        this._metric("Measured total gas",gasA,gasB,"m³"),
-        this._metric("Average measured gas per day",dailyGasA,dailyGasB,"m³/day"),
-      ];
-      if (background > 0) {
-        metrics.push(this._metric("Optional background baseline applied",background,background,"m³/day"));
-        metrics.push(this._metric("Gas above background baseline",backgroundGasA,backgroundGasB,"m³"));
-        metrics.push(this._metric("Average gas above background",backgroundGasA !== null ? backgroundGasA/daysA : null,backgroundGasB !== null ? backgroundGasB/daysB : null,"m³/day"));
-      }
-      const outdoorA = get(outdoorId,startA,"mean"), outdoorB = get(outdoorId,startB,"mean");
-      const targetA = get(targetId,startA,"mean"), targetB = get(targetId,startB,"mean");
-      const t6A = get(t6Id,startA,"mean"), t6B = get(t6Id,startB,"mean");
-      const livingA = get(livingId,startA,"mean"), livingB = get(livingId,startB,"mean");
-      const glassA = get(glassId,startA,"mean"), glassB = get(glassId,startB,"mean");
-      metrics.push(this._metric("Average outdoor temperature · rear-side sensor",outdoorA,outdoorB,"°C"));
-      metrics.push(this._metric("Average T6 target",targetA,targetB,"°C"));
-      metrics.push(this._metric("Average T6 temperature",t6A,t6B,"°C"));
-      metrics.push(this._metric("Average trusted living-room temperature",livingA,livingB,"°C"));
-      metrics.push(this._metric("Average glass-extension corner",glassA,glassB,"°C"));
-      metrics.push(this._metric("Living-room reference − T6",livingA !== null && t6A !== null ? livingA-t6A : null,livingB !== null && t6B !== null ? livingB-t6B : null,"°C"));
-      for (const [label,id] of [
-        ["Big bedroom − living reference",bigId],
-        ["Eva bedroom − living reference",evaId],
-        ["Small bedroom − living reference",smallId],
-      ]) {
-        const a=get(id,startA,"mean"), b=get(id,startB,"mean");
-        metrics.push(this._metric(label,a !== null && livingA !== null ? a-livingA : null,b !== null && livingB !== null ? b-livingB : null,"°C"));
-      }
-      metrics.push(this._metric("Glass extension − living reference",glassA !== null && livingA !== null ? glassA-livingA : null,glassB !== null && livingB !== null ? glassB-livingB : null,"°C"));
-      const experimentEvents = this._hass.states?.["sensor.heating_study_experiment_configuration_log"]?.attributes?.events || [];
-      const experimentFor = (start,end) => {
-        if (!Array.isArray(experimentEvents) || !experimentEvents.length) return "No retained configuration log";
-        const events = [...experimentEvents].sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-        const activeNames = new Set();
-        let activeName = "";
-        let foundContext = false;
-        for (const event of events) {
-          const stamp = Date.parse(event.timestamp);
-          if (!Number.isFinite(stamp)) continue;
-          if (stamp < start.getTime()) {
-            foundContext = true;
-            activeName = event.active ? visibleExperimentLabel(event.experiment || "") : "";
-            continue;
-          }
-          if (stamp >= end.getTime()) break;
-          foundContext = true;
-          if (activeName) activeNames.add(activeName);
-          activeName = event.active ? visibleExperimentLabel(event.experiment || "") : "";
-          if (activeName) activeNames.add(activeName);
-        }
-        if (activeName) activeNames.add(activeName);
-        if (activeNames.size) return [...activeNames].join(", ");
-        return foundContext ? "No active named experiment" : "No retained configuration log";
-      };
-      const experimentA = experimentFor(startA,endA);
-      const experimentB = experimentFor(startB,endB);
-      metrics.push({
-        label: "Recorded experiment(s)",
-        a: experimentA,
-        b: experimentB,
-        diff: experimentA === experimentB ? "Same" : "Different",
-      });
-      const aggregateHdd = (start,end) => {
-        let hdd = 0;
-        let coveredDays = 0;
-        const expectedDays = periodDays(start,end);
-        for (const row of dailyOutdoor[outdoorId] || []) {
-          const stamp = typeof row.start === "number" ? row.start : Date.parse(row.start);
-          const rowDate = new Date(stamp);
-          if (!Number.isFinite(rowDate.getTime()) || rowDate < start || rowDate >= end) continue;
-          if (row.mean !== null && row.mean !== undefined && Number.isFinite(Number(row.mean))) {
-            hdd += Math.max(0,this._config.heatingDegreeDayBase-Number(row.mean));
-            coveredDays += 1;
-          }
-        }
-        return { hdd: coveredDays === expectedDays ? hdd : null, coveredDays, expectedDays };
-      };
-      const aggA = aggregateHdd(startA,endA), aggB = aggregateHdd(startB,endB);
-      metrics.push(this._metric("Outdoor temperature days available",aggA.coveredDays,aggB.coveredDays,"days"));
-      metrics.push(this._metric("Heating degree days",aggA.hdd,aggB.hdd,"HDD"));
-      metrics.push(this._metric("Measured total gas per HDD",aggA.hdd > 0 && gasA !== null ? gasA/aggA.hdd : null,aggB.hdd > 0 && gasB !== null ? gasB/aggB.hdd : null,"m³/HDD"));
-      if (background > 0) {
-        metrics.push(this._metric("Gas above background per HDD",aggA.hdd > 0 && backgroundGasA !== null ? backgroundGasA/aggA.hdd : null,aggB.hdd > 0 && backgroundGasB !== null ? backgroundGasB/aggB.hdd : null,"m³/HDD"));
-      }
-      this._lastMetrics = metrics;
-      const labelA=this._label(startA,grain), labelB=this._label(startB,grain);
-      this.shadowRoot.getElementById("period-a-heading").textContent=labelA;
-      this.shadowRoot.getElementById("period-b-heading").textContent=labelB;
-      this.shadowRoot.getElementById("results").innerHTML=metrics.map(m=>`<tr><td>${this._escape(m.label)}</td><td>${this._escape(m.a)}</td><td>${this._escape(m.b)}</td><td>${this._escape(m.diff)}</td></tr>`).join("");
-      this.shadowRoot.getElementById("status").textContent=`Compared ${labelA} with ${labelB}. Gas figures are measured meter totals; weather-normalized values require a complete outdoor-temperature record for every day.`;
-    } catch (error) {
-      this.shadowRoot.getElementById("status").textContent=`Statistics query failed: ${error?.message || error}`;
-      this.shadowRoot.getElementById("results").innerHTML='<tr><td colspan="4" class="muted">Could not load comparison data.</td></tr>';
-    } finally {
-      this._loading = false;
-      this._lastFetch = Date.now();
-    }
-  }
-  _downloadCsv() {
-    const rows = this._lastMetrics || [];
-    const headers = ["metric","period_a","period_b","difference_b_minus_a"];
-    const lines = [headers.join(",")];
-    for (const row of rows) lines.push([row.label,row.a,row.b,row.diff].map(v=>this._csvEscape(v)).join(","));
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url; link.download = "heating-study-period-comparison.csv";
-    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-  }
-
-  _csvEscape(value) { return `"${String(value ?? "").replace(/"/g,'""')}"`; }
 
   _escape(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;",
+    return String(value ?? "").replace(/[&<>"']/g,char=>({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     })[char]);
   }
 
+  _profile() {
+    const attrs = this._hass?.states?.["sensor.heating_study_archive"]?.attributes || {};
+    return Array.isArray(attrs.daily_profile) ? attrs.daily_profile : [];
+  }
+
+  _archiveInfo() {
+    const state = this._hass?.states?.["sensor.heating_study_archive"];
+    return {
+      days:Number(state?.state || 0),
+      first:state?.attributes?.archive_first_date || "",
+      last:state?.attributes?.archive_last_date || "",
+      samples:Number(state?.attributes?.sample_count || 0),
+      gaps:Number(state?.attributes?.gap_intervals || 0),
+    };
+  }
+
+  _experimentOptions() {
+    const found = new Map();
+    for (const row of this._profile()) {
+      if (!row.experiment_id || !row.experiment) continue;
+      if (!found.has(row.experiment_id)) {
+        found.set(row.experiment_id,{
+          id:row.experiment_id,
+          name:visibleExperimentLabel(row.experiment) || row.experiment,
+          runStart:row.experiment_id.split("|").slice(1).join("|"),
+        });
+      }
+    }
+    return [...found.values()].sort((a,b)=>b.runStart.localeCompare(a.runStart));
+  }
+
+  _modeOptions() {
+    const modes = new Set();
+    for (const row of this._profile()) {
+      Object.keys(row.modes || {}).forEach(mode=>modes.add(mode));
+    }
+    const order=["normal_home","normal_away","normal_night","boost","window","boost_window","manual","unknown"];
+    return order.filter(mode=>modes.has(mode)).concat([...modes].filter(mode=>!order.includes(mode)).sort());
+  }
+
+  _modeLabel(mode) {
+    const labels={
+      normal_home:"Normal home",normal_away:"Normal away",normal_night:"Normal night",
+      boost:"Bedroom boost",window:"Window protection",boost_window:"Boost + window protection",
+      manual:"Manual",unknown:"Unknown",
+    };
+    return labels[mode] || String(mode || "Unknown").replace(/_/g," ");
+  }
+
+  _options(items, valueFn, labelFn, selected) {
+    return items.map(item=>{
+      const value=valueFn(item);
+      return '<option value="' + this._escape(value) + '"' +
+        (value===selected ? " selected" : "") + '>' +
+        this._escape(labelFn(item)) + '</option>';
+    }).join("");
+  }
+
+  _render() {
+    const now=new Date();
+    const currentWeek=this._normaliseStart(now,"week");
+    const latest=this._previousStart(currentWeek,"week");
+    const prior=this._previousStart(latest,"week");
+    const archive=this._archiveInfo();
+    const latestDate=this._parseDate(archive.last) || now;
+    const rangeStart=new Date(latestDate);
+    rangeStart.setDate(rangeStart.getDate()-29);
+    const experiments=this._experimentOptions();
+    const modes=this._modeOptions();
+    const expA=experiments[0]?.id || "";
+    const expB=experiments[1]?.id || expA;
+    const modeA=modes[0] || "";
+    const modeB=modes[1] || modeA;
+
+    this.shadowRoot.innerHTML=this._styles() +
+      '<ha-card><div class="card">' +
+      '<div class="eyebrow">DEDICATED ARCHIVE · 15-MINUTE SAMPLES · 400-DAY RETENTION</div>' +
+      '<h2>' + this._escape(this._config.title) + '</h2>' +
+      '<div class="archive-status"><strong>' + archive.days + ' archived days</strong>' +
+      '<span>' + this._escape(archive.first || "Waiting for first sample") + ' → ' + this._escape(archive.last || "—") + '</span>' +
+      '<span>' + archive.samples.toLocaleString() + ' samples · ' + archive.gaps.toLocaleString() + ' gap intervals</span></div>' +
+      '<div class="controls">' +
+        '<label class="type-control">Comparison type<select id="comparison-type">' +
+          '<option value="calendar">Calendar periods</option><option value="experiment">Experiments</option><option value="mode">Heating modes</option>' +
+        '</select></label>' +
+        '<div id="calendar-controls" class="control-group">' +
+          '<label>Period type<select id="grain"><option value="week">Week</option><option value="month">Month</option></select></label>' +
+          '<label>Period A<input id="period-a" type="date" value="' + this._dateKey(prior) + '"></label>' +
+          '<label>Period B<input id="period-b" type="date" value="' + this._dateKey(latest) + '"></label>' +
+        '</div>' +
+        '<div id="experiment-controls" class="control-group" hidden>' +
+          '<label>Date from<input id="experiment-from" type="date" value="' + this._dateKey(rangeStart) + '"></label>' +
+          '<label>Date to<input id="experiment-to" type="date" value="' + this._dateKey(latestDate) + '"></label>' +
+          '<label>Experiment A<select id="experiment-a">' + this._options(experiments,x=>x.id,x=>x.name+" · "+x.runStart,expA) + '</select></label>' +
+          '<label>Experiment B<select id="experiment-b">' + this._options(experiments,x=>x.id,x=>x.name+" · "+x.runStart,expB) + '</select></label>' +
+        '</div>' +
+        '<div id="mode-controls" class="control-group" hidden>' +
+          '<label>Date from<input id="mode-from" type="date" value="' + this._dateKey(rangeStart) + '"></label>' +
+          '<label>Date to<input id="mode-to" type="date" value="' + this._dateKey(latestDate) + '"></label>' +
+          '<label>Heating mode A<select id="mode-a">' + this._options(modes,x=>x,x=>this._modeLabel(x),modeA) + '</select></label>' +
+          '<label>Heating mode B<select id="mode-b">' + this._options(modes,x=>x,x=>this._modeLabel(x),modeB) + '</select></label>' +
+        '</div>' +
+        '<button id="compare" class="primary" type="button">Compare</button>' +
+        '<button id="export" type="button">↓ CSV</button>' +
+      '</div>' +
+      '<div id="status" class="status">Choose a comparison and analyse the archived data.</div>' +
+      '<div id="results"></div><div id="room-details"></div>' +
+      '<p class="note">Gas is the measured whole-house meter total, including hot water and cooking. It is never apportioned to heating modes. Daily gas values use meter snapshots around local midnight; the gas meter updates approximately hourly, so boundary values are approximate. Days with incomplete sample coverage or stale/missing boundary readings are excluded from gas totals. Weather normalization uses HDD with an 18°C base. Gas/HDD is a household intensity indicator, not pure space-heating efficiency. An absolute weather-adjusted saving estimate is shown only when the observed background-gas baseline has been configured.</p>' +
+      '</div></ha-card>';
+
+    this._controlsReady=true;
+    this.shadowRoot.getElementById("comparison-type").addEventListener("change",()=>this._showControls());
+    this.shadowRoot.getElementById("grain").addEventListener("change",()=>{
+      const grain=this.shadowRoot.getElementById("grain").value;
+      const current=this._normaliseStart(new Date(),grain);
+      const latestStart=this._previousStart(current,grain);
+      const priorStart=this._previousStart(latestStart,grain);
+      this.shadowRoot.getElementById("period-a").value=this._dateKey(priorStart);
+      this.shadowRoot.getElementById("period-b").value=this._dateKey(latestStart);
+    });
+    this.shadowRoot.getElementById("compare").addEventListener("click",()=>this._compare());
+    this.shadowRoot.getElementById("export").addEventListener("click",()=>this._downloadCsv());
+    this._showControls();
+  }
+
+  _showControls() {
+    const type=this.shadowRoot.getElementById("comparison-type")?.value || "calendar";
+    for (const name of ["calendar","experiment","mode"]) {
+      const node=this.shadowRoot.getElementById(name+"-controls");
+      if (node) node.hidden=name!==type;
+    }
+  }
+
+  _refreshOptions() {
+    const experiments=this._experimentOptions(), modes=this._modeOptions();
+    const update=(id,items,valueFn,labelFn)=>{
+      const select=this.shadowRoot.getElementById(id);
+      if (!select) return;
+      const current=select.value;
+      const values=items.map(valueFn);
+      const chosen=values.includes(current)?current:(values[0] || "");
+      select.innerHTML=this._options(items,valueFn,labelFn,chosen);
+    };
+    update("experiment-a",experiments,x=>x.id,x=>x.name+" · "+x.runStart);
+    update("experiment-b",experiments,x=>x.id,x=>x.name+" · "+x.runStart);
+    update("mode-a",modes,x=>x,x=>this._modeLabel(x));
+    update("mode-b",modes,x=>x,x=>this._modeLabel(x));
+  }
+
+  _aggregate(records,startDate,endDate) {
+    const selected=records.filter(row=>row.complete===true && row.date>=startDate && row.date<endDate);
+    const gasRows=selected.filter(row=>row.gas_valid===true && Number.isFinite(Number(row.gas_m3)));
+    const gas=gasRows.length?gasRows.reduce((sum,row)=>sum+Number(row.gas_m3),0):null;
+    const hddRows=gasRows.filter(row=>Number.isFinite(Number(row.hdd18)));
+    const hdd=hddRows.length?hddRows.reduce((sum,row)=>sum+Number(row.hdd18),0):null;
+    const mean=key=>{
+      let total=0,weight=0;
+      for (const row of selected) {
+        const value=Number(row[key]),hours=Number(row.covered_hours || 0);
+        if (row[key]!==null && row[key]!==undefined && Number.isFinite(value) && hours>0) {
+          total+=value*hours; weight+=hours;
+        }
+      }
+      return weight?total/weight:null;
+    };
+    const average=values=>values.length?values.reduce((sum,v)=>sum+v,0)/values.length:null;
+    const days=selected.length,gasDays=gasRows.length;
+    return {
+      room:{
+        big:mean("bedroom_big_mean_c"),eva:mean("bedroom_eva_mean_c"),
+        small:mean("bedroom_small_mean_c"),glass:mean("glass_mean_c"),
+      },
+      days:days,gasDays:gasDays,gas:gas,
+      gasPerDay:gas!==null && gasDays?gas/gasDays:null,
+      hdd:hdd,hddGasDays:hddRows.length,
+      gasPerHdd:gas!==null && hdd!==null && hddRows.length===gasDays && hdd>0?gas/hdd:null,
+      coverage:average(selected.map(row=>Number(row.coverage_percent)).filter(Number.isFinite)),
+      heatingHoursPerDay:days?selected.reduce((sum,row)=>sum+Number(row.heating_hours || 0),0)/days:null,
+      target:mean("target_mean_c"),living:mean("living_mean_c"),
+      bedroom:mean("bedroom_mean_c"),outdoor:mean("outdoor_mean_c"),
+    };
+  }
+
+  _aggregateMode(records,mode,startDate,endDate) {
+    const days=records.filter(row=>row.complete===true && row.date>=startDate && row.date<endDate);
+    let modeHours=0,heatingHours=0,modeDays=0;
+    const weighted={target:[0,0],living:[0,0],bedroom:[0,0],outdoor:[0,0]};
+    for (const row of days) {
+      const value=row.modes?.[mode];
+      if (!value) continue;
+      const hours=Number(value.hours || 0);
+      if (hours<=0) continue;
+      modeDays++; modeHours+=hours; heatingHours+=Number(value.heating_hours || 0);
+      for (const [name,key] of [
+        ["target","target_mean_c"],["living","living_mean_c"],
+        ["bedroom","bedroom_mean_c"],["outdoor","outdoor_mean_c"],
+      ]) {
+        const number=Number(value[key]);
+        if (value[key]!==null && value[key]!==undefined && Number.isFinite(number)) {
+          weighted[name][0]+=number*hours; weighted[name][1]+=hours;
+        }
+      }
+    }
+    const mean=pair=>pair[1]?pair[0]/pair[1]:null;
+    const totalHeating=days.reduce((sum,row)=>sum+Number(row.heating_hours || 0),0);
+    return {
+      completeDays:days.length,modeDays:modeDays,modeHours:modeHours,
+      modeHoursPerDay:days.length?modeHours/days.length:null,
+      heatingHoursPerDay:days.length?heatingHours/days.length:null,
+      heatingShare:modeHours?heatingHours/modeHours*100:null,
+      totalHeatingShare:totalHeating?heatingHours/totalHeating*100:null,
+      target:mean(weighted.target),living:mean(weighted.living),
+      bedroom:mean(weighted.bedroom),outdoor:mean(weighted.outdoor),
+    };
+  }
+
+  _fmt(value,unit,digits) {
+    if (value===null || value===undefined || !Number.isFinite(Number(value))) return "—";
+    return Number(value).toFixed(digits===undefined?2:digits)+(unit?" "+unit:"");
+  }
+
+  _metric(label,a,b,unit,digits) {
+    const diff=Number.isFinite(Number(a)) && Number.isFinite(Number(b))?Number(b)-Number(a):null;
+    return {
+      label:label,a:this._fmt(a,unit,digits),b:this._fmt(b,unit,digits),diff:this._fmt(diff,unit,digits),
+      rawA:a,rawB:b,rawDiff:diff,
+    };
+  }
+
+  _textMetric(label,a,b,diff) {
+    return {label:label,a:String(a??"—"),b:String(b??"—"),diff:String(diff??"—"),rawA:a,rawB:b,rawDiff:diff};
+  }
+
+  _energyMetrics(a,b) {
+    const metrics=[
+      this._metric("Measured household gas",a.gas,b.gas,"m³",3),
+      this._metric("Average gas per valid day",a.gasPerDay,b.gasPerDay,"m³/day",3),
+      this._metric("Measured gas per HDD",a.gasPerHdd,b.gasPerHdd,"m³/HDD",4),
+      this._metric("Heating degree days · 18°C base",a.hdd,b.hdd,"HDD",1),
+      this._metric("Days with valid gas boundaries",a.gasDays,b.gasDays,"days",0),
+      this._metric("Complete data days",a.days,b.days,"days",0),
+    ];
+    if (a.gasPerHdd!==null && b.gasPerHdd!==null && a.gasPerHdd>0) {
+      const pct=(1-b.gasPerHdd/a.gasPerHdd)*100;
+      const change=pct>=0?pct.toFixed(1)+"% lower":Math.abs(pct).toFixed(1)+"% higher";
+      metrics.push(this._textMetric("Change in household gas/HDD vs A","Reference",change,"—"));
+    }
+    const background=Number(this._hass?.states?.["input_number.heating_study_background_gas_m3_per_day"]?.state || 0);
+    if (background>0 && a.gas!==null && b.gas!==null && a.gasDays>0 && b.gasDays>0 &&
+        a.hdd!==null && b.hdd!==null && a.hddGasDays===a.gasDays && b.hddGasDays===b.gasDays &&
+        a.hdd>0 && b.hdd>0) {
+      const aboveA=Math.max(0,a.gas-background*a.gasDays);
+      const aboveB=Math.max(0,b.gas-background*b.gasDays);
+      const expectedB=(aboveA/a.hdd)*b.hdd;
+      const saving=expectedB-aboveB;
+      metrics.push(this._metric("Gas above observed background · A",aboveA,null,"m³",3));
+      metrics.push(this._metric("Gas above observed background · B",null,aboveB,"m³",3));
+      metrics.push(this._textMetric(
+        "Weather-adjusted saving during B","Reference A intensity",
+        (saving>=0?saving.toFixed(2)+" m³ saved":Math.abs(saving).toFixed(2)+" m³ extra"),"—"
+      ));
+      metrics.push(this._textMetric("Expected B gas at A's weather-normalised intensity","—",expectedB.toFixed(2)+" m³","—"));
+    }
+    return metrics;
+  }
+
+  _performanceMetrics(a,b) {
+    return [
+      this._metric("Heating runtime per complete day",a.heatingHoursPerDay,b.heatingHoursPerDay,"h/day",2),
+      this._metric("Average thermostat target",a.target,b.target,"°C",1),
+      this._metric("Average outdoor temperature",a.outdoor,b.outdoor,"°C",1),
+      this._metric("Average living-room temperature",a.living,b.living,"°C",1),
+      this._metric("Average bedroom temperature · combined",a.bedroom,b.bedroom,"°C",1),
+      this._metric("Average data coverage",a.coverage,b.coverage,"%",1),
+    ];
+  }
+
+  _roomDetailMetrics(a,b) {
+    return [
+      this._metric("Big bedroom",a.room.big,b.room.big,"°C",1),
+      this._metric("Eva bedroom",a.room.eva,b.room.eva,"°C",1),
+      this._metric("Small bedroom",a.room.small,b.room.small,"°C",1),
+      this._metric("Glass extension",a.room.glass,b.room.glass,"°C",1),
+    ];
+  }
+
+  _metricTable(metrics) {
+    let rows="";
+    for (const item of metrics) {
+      rows+="<tr><td>"+this._escape(item.label)+"</td><td>"+this._escape(item.a)+
+        "</td><td>"+this._escape(item.b)+"</td><td>"+this._escape(item.diff)+"</td></tr>";
+    }
+    return '<div class="table-wrap"><table><thead><tr><th>Metric</th><th>Period A</th><th>Period B</th><th>Difference (B − A)</th></tr></thead><tbody>'+
+      rows+'</tbody></table></div>';
+  }
+
+  _renderResults(title,subtitle,metrics,roomMetrics) {
+    this._lastMetrics=metrics;
+    const energyLabels=[
+      "Measured household gas","Average gas per valid day","Measured gas per HDD",
+      "Heating degree days · 18°C base","Days with valid gas boundaries","Complete data days",
+      "Change in household gas/HDD vs A","Gas above observed background · A",
+      "Gas above observed background · B","Weather-adjusted saving during B",
+      "Expected B gas at A's weather-normalised intensity",
+    ];
+    const energy=metrics.filter(item=>energyLabels.includes(item.label));
+    const performance=metrics.filter(item=>!energyLabels.includes(item.label));
+    this.shadowRoot.getElementById("results").innerHTML=
+      '<div class="section-heading"><h3>'+this._escape(title)+'</h3><span>'+this._escape(subtitle)+'</span></div>'+
+      (energy.length?'<h4>1 · Energy outcome</h4>'+this._metricTable(energy):"")+
+      '<h4>'+(energy.length?"2":"1")+' · Heating performance and comfort</h4>'+this._metricTable(performance);
+    this.shadowRoot.getElementById("room-details").innerHTML=roomMetrics?.length?
+      '<details class="room-details"><summary>Room-by-room temperature diagnostics</summary>'+this._metricTable(roomMetrics)+'</details>':"";
+    this.shadowRoot.getElementById("status").textContent=subtitle;
+  }
+
+  _compare() {
+    if (!this._hass || this._loading || !this._controlsReady) return;
+    this._loading=true;
+    const type=this.shadowRoot.getElementById("comparison-type").value;
+    const profile=this._profile();
+    if (!profile.length) {
+      this.shadowRoot.getElementById("status").textContent=
+        "The archive is empty. Install the logger and let it collect samples; historical data will not be backfilled.";
+      this.shadowRoot.getElementById("results").innerHTML="";
+      this._loading=false; this._lastFetch=Date.now(); return;
+    }
+
+    try {
+      if (type==="mode") {
+        const start=this._parseDate(this.shadowRoot.getElementById("mode-from").value);
+        const endInput=this._parseDate(this.shadowRoot.getElementById("mode-to").value);
+        const modeA=this.shadowRoot.getElementById("mode-a").value;
+        const modeB=this.shadowRoot.getElementById("mode-b").value;
+        if (!start || !endInput || endInput<start || !modeA || !modeB || modeA===modeB)
+          throw new Error("Select a date range and two different heating modes.");
+        const end=new Date(endInput); end.setDate(end.getDate()+1);
+        const from=this._dateKey(start),to=this._dateKey(end);
+        const a=this._aggregateMode(profile,modeA,from,to),b=this._aggregateMode(profile,modeB,from,to);
+        const metrics=[
+          this._metric("Mode duration per complete day",a.modeHoursPerDay,b.modeHoursPerDay,"h/day",2),
+          this._metric("T6 heating runtime in mode per day",a.heatingHoursPerDay,b.heatingHoursPerDay,"h/day",2),
+          this._metric("Heating runtime / mode duration",a.heatingShare,b.heatingShare,"%",1),
+          this._metric("Share of total heating runtime",a.totalHeatingShare,b.totalHeatingShare,"%",1),
+          this._metric("Complete days in range",a.completeDays,b.completeDays,"days",0),
+          this._metric("Days with mode observed",a.modeDays,b.modeDays,"days",0),
+          this._metric("Average thermostat target while active",a.target,b.target,"°C",1),
+          this._metric("Average living-room temperature while active",a.living,b.living,"°C",1),
+          this._metric("Average bedroom temperature while active",a.bedroom,b.bedroom,"°C",1),
+          this._metric("Average outdoor temperature while active",a.outdoor,b.outdoor,"°C",1),
+        ];
+        this._renderResults(
+          "Heating mode comparison",
+          this._modeLabel(modeA)+" vs "+this._modeLabel(modeB)+" · "+from+" to "+this._dateKey(endInput)+
+          ". Mode comparisons show runtime and temperatures only; household gas cannot be accurately assigned to an individual mode.",
+          metrics
+        );
+      } else if (type==="experiment") {
+        const start=this._parseDate(this.shadowRoot.getElementById("experiment-from").value);
+        const endInput=this._parseDate(this.shadowRoot.getElementById("experiment-to").value);
+        const expA=this.shadowRoot.getElementById("experiment-a").value;
+        const expB=this.shadowRoot.getElementById("experiment-b").value;
+        if (!start || !endInput || endInput<start || !expA || !expB || expA===expB)
+          throw new Error("Select a date range and two different experiment runs.");
+        const end=new Date(endInput); end.setDate(end.getDate()+1);
+        const from=this._dateKey(start),to=this._dateKey(end);
+        const a=this._aggregate(profile.filter(row=>row.experiment_id===expA),from,to);
+        const b=this._aggregate(profile.filter(row=>row.experiment_id===expB),from,to);
+        const metrics=this._energyMetrics(a,b).concat(this._performanceMetrics(a,b));
+        this._renderResults(
+          "Experiment comparison",
+          this._experimentLabel(expA)+" vs "+this._experimentLabel(expB)+" · "+this._dateKey(start)+" to "+
+          this._dateKey(endInput)+". Only days with at least 95% coverage and a stable experiment label are included.",
+          metrics,this._roomDetailMetrics(a,b)
+        );
+      } else {
+        const grain=this.shadowRoot.getElementById("grain").value;
+        const inputA=this.shadowRoot.getElementById("period-a"),inputB=this.shadowRoot.getElementById("period-b");
+        const dateA=this._parseDate(inputA.value),dateB=this._parseDate(inputB.value);
+        if (!dateA || !dateB) throw new Error("Select two different calendar periods.");
+        const startA=this._normaliseStart(dateA,grain),startB=this._normaliseStart(dateB,grain);
+        if (startA.getTime()===startB.getTime()) throw new Error("Select two different calendar periods.");
+        inputA.value=this._dateKey(startA); inputB.value=this._dateKey(startB);
+        const endA=this._periodEnd(startA,grain),endB=this._periodEnd(startB,grain);
+        const a=this._aggregate(profile,this._dateKey(startA),this._dateKey(endA));
+        const b=this._aggregate(profile,this._dateKey(startB),this._dateKey(endB));
+        const metrics=this._energyMetrics(a,b).concat(this._performanceMetrics(a,b));
+        this._renderResults(
+          "Calendar period comparison",
+          this._label(startA,grain)+" vs "+this._label(startB,grain)+
+          ". Daily archive data is used; only complete days are included.",
+          metrics,this._roomDetailMetrics(a,b)
+        );
+      }
+    } catch (error) {
+      this.shadowRoot.getElementById("status").textContent=error?.message || String(error);
+      this.shadowRoot.getElementById("results").innerHTML="";
+      this.shadowRoot.getElementById("room-details").innerHTML="";
+      this._lastMetrics=[];
+    } finally {
+      this._loading=false; this._lastFetch=Date.now();
+    }
+  }
+
+  _experimentLabel(id) {
+    const item=this._experimentOptions().find(option=>option.id===id);
+    return item?item.name+" · "+item.runStart:id;
+  }
+
+  _downloadCsv() {
+    const rows=this._lastMetrics || [];
+    const quote=value=>'"'+String(value ?? "").replace(/"/g,'""')+'"';
+    const lines=["metric,period_a,period_b,difference_b_minus_a"];
+    for (const row of rows) lines.push([row.label,row.a,row.b,row.diff].map(quote).join(","));
+    const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url; link.download="heating-study-comparison.csv";
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  }
+
   _styles() {
-    return `<style>
-      :host{display:block;color:var(--primary-text-color)}
-      ha-card{background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,none)}
-      .card{padding:18px}
-      .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--secondary-text-color);font-weight:700}
-      h2{font-size:22px;margin:4px 0 14px}
-      .controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
-      label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--secondary-text-color)}
-      select,input{border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);padding:8px;border-radius:7px}
-      button{border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);padding:9px 13px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
-      button.primary{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:transparent}
-      .status{font-size:12px;color:var(--secondary-text-color);margin:8px 0 12px}
-      .table-wrap{overflow-x:auto;max-height:70vh}
-      table{border-collapse:collapse;width:100%;min-width:650px;font-size:12px;font-variant-numeric:tabular-nums}
-      th,td{padding:9px 10px;border-bottom:1px solid var(--divider-color);text-align:left;white-space:nowrap}
-      th{color:var(--secondary-text-color);font-size:11px;background:var(--card-background-color);position:sticky;top:0}
-      .note,.muted{color:var(--secondary-text-color);font-size:11px;line-height:1.5}
-      .note{margin:14px 0 0}
-      @media(max-width:700px){.card{padding:12px}h2{font-size:19px}}
-    </style>`;
+    return '<style>'+
+      ':host{display:block;color:var(--primary-text-color)}'+
+      '.card{padding:18px}.eyebrow{font-size:10px;letter-spacing:.09em;color:var(--secondary-text-color);font-weight:750}'+
+      'h2{font-size:22px;margin:6px 0 12px}h3{font-size:17px;margin:0}h4{font-size:13px;margin:18px 0 8px}'+
+      '.archive-status{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:11px;color:var(--secondary-text-color);padding:9px 11px;background:var(--secondary-background-color);border-radius:7px;margin-bottom:12px}'+
+      '.archive-status strong{color:var(--primary-text-color)}'+
+      '.controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px 0}'+
+      '.control-group{display:flex;flex-wrap:wrap;align-items:end;gap:9px}'+
+      '.controls label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--secondary-text-color);min-width:120px}'+
+      '.controls input,.controls select{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:6px;padding:8px;min-height:36px;max-width:210px}'+
+      '.controls button{font:inherit;border:1px solid var(--divider-color);border-radius:6px;padding:9px 13px;min-height:36px;background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}'+
+      '.controls button.primary{background:var(--primary-color);color:var(--text-primary-color);border-color:var(--primary-color);font-weight:700}'+
+      '.status{font-size:12px;color:var(--secondary-text-color);padding:9px 0 13px;line-height:1.5}'+
+      '.section-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:7px;margin-top:8px}'+
+      '.section-heading span{font-size:11px;color:var(--secondary-text-color)}'+
+      '.table-wrap{overflow-x:auto;border:1px solid var(--divider-color);border-radius:7px}'+
+      'table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}'+
+      'th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--divider-color);white-space:nowrap}'+
+      'th:first-child,td:first-child{text-align:left;white-space:normal;min-width:220px}'+
+      'th{background:var(--secondary-background-color);font-size:10px;color:var(--secondary-text-color);font-weight:700}'+
+      'tr:last-child td{border-bottom:0}td:last-child{font-weight:650}'+
+      '.note{font-size:11px;line-height:1.55;color:var(--secondary-text-color);margin:16px 0 2px}'+
+      '.room-details{margin-top:14px;border:1px solid var(--divider-color);border-radius:7px;overflow:hidden}'+
+      '.room-details summary{cursor:pointer;padding:11px 13px;background:var(--secondary-background-color);font-size:12px;font-weight:700}'+
+      '@media(max-width:700px){.card{padding:12px}h2{font-size:19px}.controls label{min-width:135px}.section-heading{display:block}}'+
+      '</style>';
   }
 }
 
