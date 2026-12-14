@@ -1007,7 +1007,7 @@ template:
             {% if is_state('binary_sensor.energy_house_empty', 'on') %}
               {% set reasons = reasons + ['Dan is away and all six motion sensors are clear; empty confirmed'] %}
             {% else %}
-              {% set reasons = reasons + ['Dan is away and all six motion sensors are clear; 10-minute empty confirmation is running'] %}
+              {% set reasons = reasons + ['Dan is away and all six motion sensors are clear; 25-minute empty confirmation is running'] %}
             {% endif %}
           {% elif motion_ns.active == 0 %}
             {% set reasons = reasons + ['No motion currently detected'] %}
@@ -1153,7 +1153,7 @@ template:
              or is_state('binary_sensor.living_room_motion_all', 'on') }}
 
       # This binary sensor represents positive occupancy evidence only.
-      # It does NOT treat the 10-minute empty-confirmation period as proof of occupancy.
+      # It does NOT treat the 25-minute empty-confirmation period as proof of occupancy.
       - name: Energy Someone Home
         unique_id: energy_someone_home
         icon: mdi:home-account
@@ -1165,7 +1165,7 @@ template:
              or is_state('binary_sensor.energy_motion_detected', 'on') }}
 
       # Empty requires Dan to report away AND every monitored motion sensor to
-      # be online and clear for 10 uninterrupted minutes. Anca is diagnostic only.
+      # be online and clear for 25 uninterrupted minutes. Anca is diagnostic only.
       # Evaluate each deciding input directly so sensor coverage is explicit.
       - name: Energy House Empty
         unique_id: energy_house_empty
@@ -1186,7 +1186,7 @@ template:
              and is_state('binary_sensor.big_bedroom_motion_occupancy', 'off')
              and is_state('binary_sensor.hal_motion_all', 'off')
              and is_state('binary_sensor.living_room_motion_all', 'off') }}
-        delay_on: "00:10:00"
+        delay_on: "00:25:00"
       # Contact sensors are retained as diagnostics, but do NOT block the
       # empty-house state. A door/window left open should not imply occupancy.
       - name: Energy Entry Contact Open
