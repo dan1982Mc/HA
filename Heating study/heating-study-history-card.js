@@ -895,7 +895,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
     const selected=records.filter(row=>row.complete===true && row.date>=startDate && row.date<endDate);
     const gasRows=selected.filter(row=>row.gas_valid===true && Number.isFinite(Number(row.gas_m3)));
     const gas=gasRows.length?gasRows.reduce((sum,row)=>sum+Number(row.gas_m3),0):null;
-    const hddRows=gasRows.filter(row=>Number.isFinite(Number(row.hdd18)));
+    const hddRows=gasRows.filter(row=>row.hdd18!==null && row.hdd18!==undefined && Number.isFinite(Number(row.hdd18)));
     const hdd=hddRows.length?hddRows.reduce((sum,row)=>sum+Number(row.hdd18),0):null;
     const mean=key=>{
       let total=0,weight=0;
@@ -964,7 +964,8 @@ class HeatingStudyComparisonCard extends HTMLElement {
   }
 
   _metric(label,a,b,unit,digits) {
-    const diff=Number.isFinite(Number(a)) && Number.isFinite(Number(b))?Number(b)-Number(a):null;
+    const valid=value=>value!==null && value!==undefined && Number.isFinite(Number(value));
+    const diff=valid(a) && valid(b)?Number(b)-Number(a):null;
     return {
       label:label,a:this._fmt(a,unit,digits),b:this._fmt(b,unit,digits),diff:this._fmt(diff,unit,digits),
       rawA:a,rawB:b,rawDiff:diff,
