@@ -977,6 +977,12 @@ views:
                   - binary_sensor.energy_house_empty
                   - binary_sensor.energy_someone_home
                   - binary_sensor.energy_motion_detected
+                  - binary_sensor.kitchen_motion_sensor
+                  - binary_sensor.small_bedroom_motion_occupancy
+                  - binary_sensor.bathroom_motion_occupancy
+                  - binary_sensor.big_bedroom_motion_occupancy
+                  - binary_sensor.hal_motion_all
+                  - binary_sensor.living_room_motion_all
                   - sensor.energy_house_empty_check
                   - binary_sensor.dan_presence_combined
                   - binary_sensor.anca_presence_combined
@@ -985,11 +991,21 @@ views:
                     const status = entity?.state;
                     const details = states['sensor.energy_house_occupancy_status']?.attributes ?? {};
                     const dan = states['binary_sensor.dan_presence_combined']?.state;
-                    const active = Number(details.motion_active_count ?? 0);
-                    const online = Number(details.motion_online_count ?? 0);
+                    const motionIds = [
+                      'binary_sensor.kitchen_motion_sensor',
+                      'binary_sensor.small_bedroom_motion_occupancy',
+                      'binary_sensor.bathroom_motion_occupancy',
+                      'binary_sensor.big_bedroom_motion_occupancy',
+                      'binary_sensor.hal_motion_all',
+                      'binary_sensor.living_room_motion_all'
+                    ];
+                    const liveStates = motionIds.map(id => states[id]?.state);
+                    const active = liveStates.filter(value => value === 'on').length;
+                    const online = liveStates.filter(value => value === 'on' || value === 'off').length;
+                    // Live motion is the strongest signal: never display EMPTY while any monitored sensor is active.
+                    if (active > 0) return 'OCCUPIED · ' + active + ' of 6 motion sensors detect activity';
                     if (status === 'occupied') {
                       if (dan === 'on') return 'OCCUPIED · Dan presence reports home';
-                      if (active > 0) return 'OCCUPIED · ' + active + ' motion sensor(s) detect activity';
                       return 'OCCUPIED · positive occupancy signal';
                     }
                     if (status === 'checking_empty') return 'CHECKING EMPTY · Dan away + all six motion sensors clear; 25-minute confirmation running';
