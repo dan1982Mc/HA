@@ -367,7 +367,16 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
 
         means = {key: _mean(pair) for key, pair in bucket["means"].items()}
         outdoor = means.get("outdoor_c")
-        hdd = round(max(0.0, HDD_BASE_C - outdoor), 2) if outdoor is not None and coverage >= 95.0 else None
+        outdoor_pair = bucket["means"].get("outdoor_c", [0.0, 0.0])
+        outdoor_coverage = (
+            outdoor_pair[1] / bucket["covered_seconds"] * 100
+            if bucket["covered_seconds"] > 0 else 0.0
+        )
+        hdd = (
+            round(max(0.0, HDD_BASE_C - outdoor), 2)
+            if outdoor is not None and coverage >= 95.0 and outdoor_coverage >= 95.0
+            else None
+        )
 
         experiment_id, experiment_seconds = max(
             bucket["experiment_seconds"].items(),
@@ -411,6 +420,7 @@ def summarise_archive(path: Path = CSV_PATH) -> dict[str, Any]:
             "gas_start_reading_age_min": start_reading[1] if start_reading else None,
             "gas_end_reading_age_min": end_reading[1] if end_reading else None,
             "outdoor_mean_c": outdoor,
+            "outdoor_coverage_percent": round(outdoor_coverage, 1),
             "hdd18": hdd,
             "heating_hours": round(bucket["heating_seconds"] / 3600, 2),
             "target_mean_c": means.get("target_c"),
