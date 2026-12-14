@@ -974,43 +974,24 @@ views:
                 show_label: true
                 triggers_update:
                   - sensor.energy_house_occupancy_status
-                  - binary_sensor.energy_house_empty
-                  - binary_sensor.energy_someone_home
                   - binary_sensor.energy_motion_detected
-                  - binary_sensor.kitchen_motion_sensor
-                  - binary_sensor.small_bedroom_motion_occupancy
-                  - binary_sensor.bathroom_motion_occupancy
-                  - binary_sensor.big_bedroom_motion_occupancy
-                  - binary_sensor.hal_motion_all
-                  - binary_sensor.living_room_motion_all
-                  - sensor.energy_house_empty_check
+                  - binary_sensor.energy_house_empty
                   - binary_sensor.dan_presence_combined
-                  - binary_sensor.anca_presence_combined
                 label: |
                   [[[
                     const status = entity?.state;
-                    const details = states['sensor.energy_house_occupancy_status']?.attributes ?? {};
+                    const details = entity?.attributes ?? {};
                     const dan = states['binary_sensor.dan_presence_combined']?.state;
-                    const motionIds = [
-                      'binary_sensor.kitchen_motion_sensor',
-                      'binary_sensor.small_bedroom_motion_occupancy',
-                      'binary_sensor.bathroom_motion_occupancy',
-                      'binary_sensor.big_bedroom_motion_occupancy',
-                      'binary_sensor.hal_motion_all',
-                      'binary_sensor.living_room_motion_all'
-                    ];
-                    const liveStates = motionIds.map(id => states[id]?.state);
-                    const active = liveStates.filter(value => value === 'on').length;
-                    const online = liveStates.filter(value => value === 'on' || value === 'off').length;
-                    // Live motion is the strongest signal: never display EMPTY while any monitored sensor is active.
-                    if (active > 0) return 'OCCUPIED · ' + active + ' of 6 motion sensors detect activity';
+                    const motion = states['binary_sensor.energy_motion_detected']?.state;
+                    const active = Number(details.motion_active_count ?? 0);
                     if (status === 'occupied') {
                       if (dan === 'on') return 'OCCUPIED · Dan presence reports home';
+                      if (motion === 'on') return 'OCCUPIED · ' + active + ' of 6 motion sensors detect activity';
                       return 'OCCUPIED · positive occupancy signal';
                     }
                     if (status === 'checking_empty') return 'CHECKING EMPTY · Dan away + all six motion sensors clear; 25-minute confirmation running';
                     if (status === 'empty') return 'EMPTY CONFIRMED · Dan away + no motion for 25 minutes';
-                    if (status === 'sensor_issue') return 'SENSOR ISSUE · Dan presence ' + dan + '; motion coverage ' + online + '/6 online';
+                    if (status === 'sensor_issue') return 'SENSOR ISSUE · Dan presence or one or more motion sensors unavailable';
                     return 'STATUS INITIALIZING · ' + (status ?? 'unknown');
                   ]]]
                 tap_action:
@@ -1031,7 +1012,7 @@ views:
                               - entity: sensor.energy_house_occupancy_status
                                 name: Occupancy status (occupied / checking / empty / sensor issue)
                               - entity: binary_sensor.energy_house_empty
-                                name: Confirmed empty (25-minute motion-free confirmation)
+                                name: Confirmed empty (25 minutes with no motion; Dan away)
                               - entity: sensor.energy_house_empty_hours_today
                                 name: Empty hours today
                               - entity: sensor.energy_house_empty_check
