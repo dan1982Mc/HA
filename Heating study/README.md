@@ -73,6 +73,10 @@ An experiment run is identified by its name and the timestamp at which recording
 
 The archive starts when the logger is installed. It does not backfill historical 15-minute values, heating modes or experiment identities from Recorder. Comparisons will become more useful as the archive accumulates complete days. The retention window is 400 days; older daily records are pruned.
 
+## Experiment name persistence
+
+The experiment-name text helper deliberately has no YAML initial value. Home Assistant therefore restores the last entered name after a restart instead of resetting it to a default label. Set the desired name once after deploying this change if the previous startup override has already replaced it.
+
 ## Start a test
 
 1. In Experiment settings, enter a clear test name such as Baseline, Test A or Test B.
