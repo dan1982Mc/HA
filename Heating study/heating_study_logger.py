@@ -42,8 +42,8 @@ GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY = 0.57
 GAS_SPLIT_DEFAULT_GAS_PER_HEATING_HOUR = 1.0
 GAS_SPLIT_BASELINE_LOOKBACK_DAYS = 180
 GAS_SPLIT_RATE_LOOKBACK_DAYS = 90
-GAS_SPLIT_MIN_BASELINE_DAYS = 3
-GAS_SPLIT_MIN_RATE_DAYS = 3
+GAS_SPLIT_MIN_BASELINE_DAYS = 7
+GAS_SPLIT_MIN_RATE_DAYS = 14
 GAS_SPLIT_MIN_ROLLING_DAYS = 3
 GAS_SPLIT_HVAC_COVERAGE_MIN_PERCENT = 95.0
 
@@ -410,6 +410,13 @@ def _apply_gas_split(
         row for day, row in parsed_rows
         if day.strftime("%Y-%m") == current_month
     ]
+    latest_day_complete = any(
+        day == latest_date and _is_valid_gas_split_day(row)
+        for day, row in parsed_rows
+    )
+    expected_month_days = (
+        latest_date.day if latest_day_complete else max(0, latest_date.day - 1)
+    )
     estimated_month_rows = [
         row for row in month_rows
         if safe_number(row.get("gas_split_heating_m3")) is not None
@@ -440,13 +447,14 @@ def _apply_gas_split(
         "gas_split_month_heating_m3": round(month_heating, 4),
         "gas_split_month_other_m3": round(month_other, 4),
         "gas_split_month_estimated_days": len(estimated_month_rows),
-        "gas_split_month_expected_days": latest_date.day,
+        "gas_split_month_expected_days": expected_month_days,
     }
 
 
 def summarise_archive(
     path: Path = CSV_PATH,
     baseline_override_m3_per_day: float | None = None,
+    report_date: str | None = None,
 ) -> dict[str, Any]:
     """Build daily whole-house gas and an indicative demand-based heating split.
 
@@ -454,6 +462,10 @@ def summarise_archive(
     rolling seven-day thermostat-runtime estimate plus a non-heating baseline;
     it is never allocated to individual heating modes or meter-update intervals.
     """
+    report_day = (
+        datetime.fromisoformat(report_date).date()
+        if report_date else datetime.now().astimezone().date()
+    )
     result: dict[str, Any] = {
         "archive_days": 0,
         "archive_first_date": None,
@@ -476,7 +488,7 @@ def summarise_archive(
         "gas_split_month_heating_m3": 0.0,
         "gas_split_month_other_m3": 0.0,
         "gas_split_month_estimated_days": 0,
-        "gas_split_month_expected_days": 0,
+        "gas_split_month_expected_days": max(0, report_day.day - 1),
     }
     if not path.exists() or path.stat().st_size == 0:
         return result
@@ -735,7 +747,7 @@ def summarise_archive(
     gas_split = _apply_gas_split(
         daily_profile,
         baseline_override_m3_per_day=baseline_override_m3_per_day,
-        latest_day=samples[-1]["date"],
+        latest_day=report_day,
     )
     result.update(gas_split)
 
@@ -753,10 +765,14 @@ def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[1] == "prune":
         prune_archive()
         return 0
-    if len(argv) in (2, 3) and argv[1] == "summary":
-        baseline_override = safe_number(argv[2]) if len(argv) == 3 else None
+    if len(argv) in (2, 3, 4) and argv[1] == "summary":
+        baseline_override = safe_number(argv[2]) if len(argv) >= 3 else None
+        report_date = argv[3] if len(argv) == 4 else None
         print(json.dumps(
-            summarise_archive(baseline_override_m3_per_day=baseline_override),
+            summarise_archive(
+                baseline_override_m3_per_day=baseline_override,
+                report_date=report_date,
+            ),
             separators=(",", ":"),
             allow_nan=False,
         ))
@@ -764,7 +780,7 @@ def main(argv: list[str]) -> int:
     print(
         "Usage: heating_study_logger.py append BASE64_JSON\n"
         "       heating_study_logger.py prune\n"
-        "       heating_study_logger.py summary [BACKGROUND_GAS_M3_PER_DAY]",
+        "       heating_study_logger.py summary [BACKGROUND_GAS_M3_PER_DAY] [YYYY-MM-DD]",
         file=sys.stderr,
     )
     return 2
