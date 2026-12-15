@@ -1933,6 +1933,24 @@ template:
             } %}
             {{ (previous + [event])[-50:] }}
 
+  - sensor:
+      - name: Energy Gas Estimated Heating Month
+        unique_id: energy_gas_estimated_heating_month
+        device_class: gas
+        unit_of_measurement: m³
+        icon: mdi:radiator
+        state: >-
+          {{ state_attr('sensor.heating_study_archive',
+             'gas_split_month_heating_m3') | float(0) | round(3) }}
+      - name: Energy Gas Estimated Other Month
+        unique_id: energy_gas_estimated_other_month
+        device_class: gas
+        unit_of_measurement: m³
+        icon: mdi:water-boiler
+        state: >-
+          {{ state_attr('sensor.heating_study_archive',
+             'gas_split_month_other_m3') | float(0) | round(3) }}
+
 # ------------------------------------------------------------
 # MANUAL ACTIVITY START / STOP SCRIPTS
 # Only one session can run at a time. A session measures the
@@ -4524,7 +4542,9 @@ command_line:
   - sensor:
       name: Heating Study Archive
       unique_id: heating_study_archive
-      command: "python3 /config/heating_study_logger.py summary"
+      command: >-
+        python3 /config/heating_study_logger.py summary
+        "{{ states('input_number.heating_study_background_gas_m3_per_day') | float(0) }}"
       command_timeout: 45
       scan_interval: 3600
       unit_of_measurement: days
@@ -4539,6 +4559,20 @@ command_line:
         - valid_intervals
         - gap_intervals
         - daily_profile
+        - gas_split_model_status
+        - gas_split_baseline_source
+        - gas_split_rate_source
+        - gas_split_baseline_m3_per_day
+        - gas_split_gas_per_heating_hour_m3
+        - gas_split_baseline_sample_days
+        - gas_split_rate_training_days
+        - gas_split_average_heating_hours_7d
+        - gas_split_average_outdoor_c_7d
+        - gas_split_complete_days_7d
+        - gas_split_month_heating_m3
+        - gas_split_month_other_m3
+        - gas_split_month_estimated_days
+        - gas_split_month_expected_days
 
 # Import the retained solar CSV profile as native stacked-chart statistics.
 solar_energy: {}
