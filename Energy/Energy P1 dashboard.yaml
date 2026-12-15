@@ -287,13 +287,52 @@ views:
             show_label: true
             triggers_update:
               - sensor.energy_gas_total_month
-              - sensor.energy_gas_heating_time_weighted_month
-              - sensor.energy_gas_other_time_weighted_month
+              - sensor.energy_gas_estimated_heating_month
+              - sensor.energy_gas_estimated_other_month
+              - sensor.heating_study_archive
+            tap_action:
+              action: fire-dom-event
+              browser_mod:
+                service: browser_mod.popup
+                data:
+                  title: Gas split · estimate details
+                  size: normal
+                  content:
+                    type: markdown
+                    content: |
+                      ## Heating demand and data quality
+
+                      {% set runtime = state_attr('sensor.heating_study_archive', 'gas_split_average_heating_hours_7d') %}
+                      {% set outdoor = state_attr('sensor.heating_study_archive', 'gas_split_average_outdoor_c_7d') %}
+                      {% set complete = state_attr('sensor.heating_study_archive', 'gas_split_month_estimated_days') | int(0) %}
+                      {% set expected = state_attr('sensor.heating_study_archive', 'gas_split_month_expected_days') | int(0) %}
+                      {% set baseline = state_attr('sensor.heating_study_archive', 'gas_split_baseline_m3_per_day') %}
+                      {% set baseline_source = state_attr('sensor.heating_study_archive', 'gas_split_baseline_source') %}
+                      {% set rate = state_attr('sensor.heating_study_archive', 'gas_split_gas_per_heating_hour_m3') %}
+                      {% set rate_source = state_attr('sensor.heating_study_archive', 'gas_split_rate_source') %}
+                      {% set status = state_attr('sensor.heating_study_archive', 'gas_split_model_status') %}
+
+                      | Measure | Current estimate |
+                      |---|---:|
+                      | Average heating runtime · 7 days | {{ '%.1f hours/day' | format(runtime | float(0)) if runtime is not none else '—' }} |
+                      | Average outdoor temperature · 7 days | {{ '%.1f °C' | format(outdoor | float(0)) if outdoor is not none else '—' }} |
+                      | Data coverage this month | {{ complete }}/{{ expected }} complete days |
+                      | Non-heating baseline | {{ '%.2f m³/day' | format(baseline | float(0)) if baseline is not none else '—' }} |
+                      | Gas per heating-runtime hour | {{ '%.2f m³/hour' | format(rate | float(0)) if rate is not none else '—' }} |
+                      | Model status | {{ status if status else 'Waiting for archive' }} |
+
+                      **Baseline:** {{ baseline_source if baseline_source else 'Not available' }}.
+
+                      **Runtime rate:** {{ rate_source if rate_source else 'Not available' }}.
+
+                      The estimate uses the trailing seven-day average heating runtime and a non-heating baseline to derive a heating/other proportion. That proportion is applied to actual daily gas-meter consumption.
+
+                      Only complete daily gas records with at least 95% valid meter and known thermostat-state coverage are allocated. Missing, incomplete or unknown periods remain **Unallocated** in the main card.
             label: |
               [[[
                 const total = Number(states['sensor.energy_gas_total_month']?.state);
-                const heating = Number(states['sensor.energy_gas_heating_time_weighted_month']?.state);
-                const other = Number(states['sensor.energy_gas_other_time_weighted_month']?.state);
+                const heating = Number(states['sensor.energy_gas_estimated_heating_month']?.state);
+                const other = Number(states['sensor.energy_gas_estimated_other_month']?.state);
                 if (!Number.isFinite(total) || !Number.isFinite(heating) || !Number.isFinite(other)) {
                   return 'Waiting for monthly gas readings';
                 }
@@ -313,8 +352,8 @@ views:
               gas_bar: |
                 [[[
                   const total = Number(states['sensor.energy_gas_total_month']?.state);
-                  const heating = Number(states['sensor.energy_gas_heating_time_weighted_month']?.state);
-                  const other = Number(states['sensor.energy_gas_other_time_weighted_month']?.state);
+                  const heating = Number(states['sensor.energy_gas_estimated_heating_month']?.state);
+                  const other = Number(states['sensor.energy_gas_estimated_other_month']?.state);
                   if (!Number.isFinite(total) || !Number.isFinite(heating) || !Number.isFinite(other) || total <= 0) {
                     return '<div style="height:12px;width:100%;border-radius:999px;background:var(--divider-color);"></div>';
                   }
