@@ -281,7 +281,7 @@ def _apply_gas_split(
             "gas_split_month_heating_m3": 0.0,
             "gas_split_month_other_m3": 0.0,
             "gas_split_month_estimated_days": 0,
-            "gas_split_month_expected_days": 0,
+            "gas_split_month_expected_days": max(0, latest_day.day - 1) if hasattr(latest_day, "day") else 0,
         }
 
     latest_date = latest_day if hasattr(latest_day, "year") else datetime.fromisoformat(str(latest_day)).date()
@@ -376,14 +376,17 @@ def _apply_gas_split(
         average_heating_hours = sum(window_hours) / len(window_hours)
         expected_heating = max(0.0, gas_per_heating_hour * average_heating_hours)
         expected_other = max(0.0, baseline)
-        expected_total = expected_heating + expected_other
-        if expected_total <= 0:
-            continue
-
-        heating_share = min(1.0, max(0.0, expected_heating / expected_total))
         measured_gas = max(0.0, float(row["gas_m3"]))
-        heating_gas = measured_gas * heating_share
+
+        # Keep the measured non-heating baseline intact when household gas is
+        # low. Attribute no more to heating than both (a) measured gas above
+        # baseline and (b) the runtime-based expected heating demand.
+        heating_gas = min(
+            max(0.0, measured_gas - expected_other),
+            expected_heating,
+        )
         other_gas = measured_gas - heating_gas
+        heating_share = heating_gas / measured_gas if measured_gas > 0 else 0.0
         row["gas_split_heating_m3"] = round(heating_gas, 4)
         row["gas_split_other_m3"] = round(other_gas, 4)
         row["gas_split_heating_share_percent"] = round(heating_share * 100, 1)
