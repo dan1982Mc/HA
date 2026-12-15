@@ -37,8 +37,8 @@ HDD_BASE_C = 18.0
 
 # Energy P1 gas split is an indicative household estimate, not boiler-level metering.
 # Provisional background baseline from observed July/August 2025 household use:
-# (12 + 23) m³ across 61 days ≈ 0.57 m³/day.
-GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY = 0.57
+# (12 + 23) m³ across 62 days ≈ 0.565 m³/day.
+GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY = 0.565
 GAS_SPLIT_DEFAULT_GAS_PER_HEATING_HOUR = 1.0
 GAS_SPLIT_BASELINE_LOOKBACK_DAYS = 180
 GAS_SPLIT_RATE_LOOKBACK_DAYS = 90
