@@ -325,9 +325,9 @@ views:
 
                       **Runtime rate:** {{ rate_source if rate_source else 'Not available' }}.
 
-                      The estimate uses the trailing seven-day average heating runtime and a non-heating baseline to derive a heating/other proportion. That proportion is applied to actual daily gas-meter consumption.
+                      For each complete day, expected heating gas is the seven-day average heating runtime multiplied by the estimated gas-per-heating-hour rate. The heating estimate is capped at the measured gas above the non-heating baseline. The remaining measured gas is classified as **Other**. Heating plus Other therefore equals the actual gas for every allocated day.
 
-                      Only complete daily gas records with at least 95% valid meter and known thermostat-state coverage are allocated. Missing, incomplete or unknown periods remain **Unallocated** in the main card.
+                      Only complete daily gas records with at least 95% valid meter and known thermostat-state coverage are allocated. Missing, incomplete or unknown days remain **Unallocated** in the main card.
             label: |
               [[[
                 const total = Number(states['sensor.energy_gas_total_month']?.state);
@@ -971,16 +971,16 @@ views:
                               - entity: input_boolean.energy_manual_activity_running
                           - type: markdown
                             content: >
-                              Gas attribution is time-weighted. Home Assistant tracks
-                              the T6 hvac_action state changes and checks the state
-                              every minute. When the gas meter updates, the interval's
-                              measured gas increase is divided according to the time
-                              spent heating, idle/off, or unknown. This assumes gas
-                              flow is approximately uniform during that interval;
-                              simultaneous showering or cooking can still skew the
-                              estimate. Time while Home Assistant is offline is
-                              allocated to unknown. The older snapshot-based sensors
-                              remain available for comparison but are not used here.
+                              The gas counters below are the legacy time-weighted
+                              diagnostic estimate. They divide each delayed meter
+                              increase by the thermostat's recorded heating, idle/off,
+                              or unknown time, assuming uniform gas flow during the
+                              interval. Cloud-update delays can skew that estimate.
+                              They are retained for comparison only; the monthly split
+                              on the main Energy P1 card now uses complete daily gas
+                              totals, rolling seven-day heating runtime and a
+                              non-heating baseline. Missing or incomplete daily data
+                              remains unallocated.
 
                               Manual sessions separately record the whole-house meter
                               change between Start and Stop. They are not isolated
