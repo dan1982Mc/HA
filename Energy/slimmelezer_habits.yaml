@@ -4545,6 +4545,7 @@ command_line:
       command: >-
         python3 /config/heating_study_logger.py summary
         "{{ states('input_number.heating_study_background_gas_m3_per_day') | float(0) }}"
+        "{{ now().strftime('%Y-%m-%d') }}"
       command_timeout: 45
       scan_interval: 3600
       unit_of_measurement: days
