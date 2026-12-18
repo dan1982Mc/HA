@@ -143,7 +143,7 @@ views:
               reading normally refreshes about once per hour, so daily figures are
               meter differences rather than 15-minute readings. Heating runtime and
               the active thermostat mode are kept as context in the Weekly table;
-              no gas is assigned to those modes.
+              no gas is assigned to those modes. The hourly mode chart below estimates how each actual meter increment is shared across Away, Home and Night using recorded heating time and the mode active during each reporting window.
           - type: markdown
             title: Background-gas baseline and monthly learning
             grid_options:
@@ -187,6 +187,10 @@ views:
               *Average and median use qualifying no-heating days. Coverage is the share of archived days in that month with valid gas boundaries.*
       - type: grid
         cards:
+          - type: custom:heating-study-hourly-gas-modes-card
+            title: Household gas by heating mode · hourly meter reports
+            entity: sensor.heating_study_archive
+            windows: 24
           - type: statistics-graph
             title: Measured total gas · daily change · 30 days
             grid_options:

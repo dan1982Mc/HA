@@ -1270,3 +1270,189 @@ window.customCards.push({
   name: "Heating Study Period Comparison",
   description: "Compare measured total gas, outdoor degree days, room temperatures and thermostat experiments across any two calendar weeks or months.",
 });
+
+/*
+ * Hourly household gas attribution card.
+ * Each stacked column represents one interval between consecutive cumulative
+ * gas-meter increases, normally about one hour. The measured interval delta is
+ * split using Heating Study's time-weighted mode estimate.
+ */
+class HeatingStudyHourlyGasModesCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = null;
+  }
+
+  setConfig(config) {
+    this._config = {
+      title: config.title || "Household gas by heating mode",
+      entity: config.entity || "sensor.heating_study_archive",
+      windows: Math.min(48, Math.max(6, Number(config.windows || 24))),
+    };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 7;
+  }
+
+  _escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[char]));
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const entity = this._hass.states?.[this._config.entity];
+    const attributes = entity?.attributes || {};
+    const source = Array.isArray(attributes.gas_split_hourly_mode_profile)
+      ? attributes.gas_split_hourly_mode_profile : [];
+    const rows = source.filter((item) =>
+      item && item.complete === true &&
+      ["gas_delta_m3", "away_m3", "home_m3", "night_m3"].every((key) =>
+        Number.isFinite(Number(item[key]))
+      )
+    ).slice(-this._config.windows);
+
+    const styles = `
+      <style>
+        :host{display:block;color:var(--primary-text-color)}
+        ha-card{height:100%}
+        .card{padding:16px}
+        h2{font-size:16px;font-weight:600;line-height:1.35;margin:0 0 5px}
+        .sub{font-size:11px;line-height:1.45;color:var(--secondary-text-color);margin-bottom:12px}
+        .chart-wrap{width:100%;overflow-x:auto}
+        svg{display:block;width:100%;min-width:420px;height:auto;overflow:visible}
+        .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0;font-size:11px}
+        .legend-item{display:flex;align-items:center;gap:6px;white-space:nowrap}
+        .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+        .note{font-size:10px;line-height:1.5;color:var(--secondary-text-color);margin:12px 0 0}
+        .empty{font-size:12px;line-height:1.5;color:var(--secondary-text-color);padding:16px 0}
+        .metric{font-variant-numeric:tabular-nums;font-weight:600}
+      </style>`;
+
+    if (!rows.length) {
+      this.shadowRoot.innerHTML = styles +
+        '<ha-card><div class="card"><h2>' + this._escape(this._config.title) +
+        '</h2><div class="empty">No complete hourly meter-report windows are available yet. The chart will populate as new meter increments are archived.</div></div></ha-card>';
+      return;
+    }
+
+    const series = [
+      { key: "away_m3", label: "Away", color: "#4F86C6" },
+      { key: "home_m3", label: "Home", color: "#2F9D72" },
+      { key: "night_m3", label: "Night", color: "#8B69B5" },
+    ];
+    const totals = Object.fromEntries(series.map((item) => [
+      item.key, rows.reduce((sum, row) => sum + Math.max(0, Number(row[item.key]) || 0), 0),
+    ]));
+    const totalGas = rows.reduce((sum, row) => sum + (Number(row.gas_delta_m3) || 0), 0);
+
+    const width = 960;
+    const height = 292;
+    const left = 54;
+    const right = 18;
+    const top = 18;
+    const bottom = 54;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    const maxValue = Math.max(0.001, ...rows.map((row) => Number(row.gas_delta_m3) || 0));
+    const roughStep = maxValue / 4;
+    const power = Math.pow(10, Math.floor(Math.log10(roughStep)));
+    const normalised = roughStep / power;
+    const step = (normalised <= 1 ? 1 : normalised <= 2 ? 2 : normalised <= 5 ? 5 : 10) * power;
+    const yMax = step * 4;
+    const slot = plotWidth / rows.length;
+    const barWidth = Math.max(3, Math.min(30, slot * 0.66));
+    const parts = [];
+
+    for (let tick = 0; tick <= 4; tick++) {
+      const value = step * tick;
+      const y = top + plotHeight - (value / yMax) * plotHeight;
+      const label = yMax < 0.1 ? value.toFixed(3) : value.toFixed(2);
+      parts.push('<line x1="' + left + '" y1="' + y.toFixed(2) + '" x2="' + (width-right) +
+        '" y2="' + y.toFixed(2) + '" stroke="var(--divider-color)" stroke-width="1"/>' +
+        '<text x="' + (left-8) + '" y="' + (y+4).toFixed(2) +
+        '" text-anchor="end" fill="var(--secondary-text-color)" font-size="11">' + label + '</text>');
+    }
+
+    const labelEvery = Math.max(1, Math.ceil(rows.length / 8));
+    rows.forEach((row, index) => {
+      const x = left + index * slot + (slot - barWidth) / 2;
+      let y = top + plotHeight;
+      const date = new Date(row.reported_at);
+      const timeLabel = Number.isFinite(date.getTime())
+        ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+      const dateLabel = Number.isFinite(date.getTime())
+        ? date.toLocaleDateString([], { day: "2-digit", month: "short" }) : "";
+      const tooltip = [
+        dateLabel + " " + timeLabel,
+        "Meter increment: " + Number(row.gas_delta_m3).toFixed(3) + " m³",
+        "Window: " + Number(row.duration_minutes).toFixed(0) + " min",
+        "Heating: " + Number(row.estimated_heating_m3).toFixed(3) + " m³ estimated",
+        ...series.map((item) => item.label + ": " + Number(row[item.key]).toFixed(3) + " m³"),
+        "Mode coverage: " + Number(row.mode_coverage_percent).toFixed(0) + "%",
+      ].join("\n");
+      for (const item of series) {
+        const value = Math.max(0, Number(row[item.key]) || 0);
+        const segmentHeight = (value / yMax) * plotHeight;
+        y -= segmentHeight;
+        parts.push(
+          '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) +
+          '" width="' + barWidth.toFixed(2) + '" height="' + Math.max(0, segmentHeight).toFixed(2) +
+          '" rx="1.5" fill="' + item.color + '"><title>' +
+          this._escape(tooltip) + '</title></rect>'
+        );
+      }
+      if (index % labelEvery === 0 || index === rows.length - 1) {
+        const center = x + barWidth / 2;
+        parts.push('<text x="' + center.toFixed(2) + '" y="' + (height-31) +
+          '" text-anchor="middle" fill="var(--primary-text-color)" font-size="10">' +
+          this._escape(timeLabel) + '</text><text x="' + center.toFixed(2) +
+          '" y="' + (height-16) + '" text-anchor="middle" fill="var(--secondary-text-color)" font-size="9">' +
+          this._escape(dateLabel) + '</text>');
+      }
+    });
+
+    const legend = series.map((item) =>
+      '<span class="legend-item"><i class="dot" style="background:' + item.color +
+      '"></i>' + item.label + ' <span class="metric">' + totals[item.key].toFixed(3) + ' m³</span></span>'
+    ).join("");
+    const startDate = new Date(rows[0].window_start);
+    const endDate = new Date(rows[rows.length-1].reported_at);
+    const dateRange = Number.isFinite(startDate.getTime()) && Number.isFinite(endDate.getTime())
+      ? startDate.toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) +
+        " – " + endDate.toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+      : rows.length + " meter reports";
+    this.shadowRoot.innerHTML = styles +
+      '<ha-card><div class="card"><h2>' + this._escape(this._config.title) + '</h2>' +
+      '<div class="sub">Last ' + rows.length + ' meter-report intervals · ' +
+      this._escape(dateRange) + ' · ' + totalGas.toFixed(3) + ' m³ measured</div>' +
+      '<div class="chart-wrap"><svg viewBox="0 0 ' + width + ' ' + height +
+      '" role="img" aria-label="Stacked column chart of household gas attributed to away, home and night modes">' +
+      parts.join("") + '</svg></div>' +
+      '<div class="legend">' + legend + '</div>' +
+      '<p class="note">Each column covers the interval between successive cumulative meter readings (normally about one hour). Total column height is the measured meter increment. The estimated heating portion is weighted by actual heating minutes in each mode; the remaining household gas is weighted by time spent in each mode. Hot water and cooking are included in that estimated remainder, not separately metered. Boost intervals are grouped with Night; temporary window/manual states inherit the nearest stable mode where available.</p>' +
+      '</div></ha-card>';
+  }
+}
+
+if (!customElements.get("heating-study-hourly-gas-modes-card")) {
+  customElements.define("heating-study-hourly-gas-modes-card", HeatingStudyHourlyGasModesCard);
+}
+if (!window.customCards) window.customCards = [];
+if (!window.customCards.some((item) => item.type === "heating-study-hourly-gas-modes-card")) {
+  window.customCards.push({
+    type: "heating-study-hourly-gas-modes-card",
+    name: "Heating Study Hourly Gas by Mode",
+    description: "Stacked hourly meter-report gas increments estimated across Away, Home and Night heating modes.",
+  });
+}

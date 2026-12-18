@@ -306,6 +306,201 @@ def _summarise_background_gas_months(
     return history
 
 
+def _hourly_mode_bucket(mode: str) -> str | None:
+    """Map recorded thermostat labels to the three requested primary periods."""
+    normalized = str(mode or "unknown").strip().lower()
+    direct = {
+        "normal_away": "away",
+        "normal_home": "home",
+        "normal_night": "night",
+    }
+    if normalized in direct:
+        return direct[normalized]
+    # The bedroom boost is an overnight function (20:00–04:30), so include
+    # boost-only samples with the night period instead of inventing a fourth mode.
+    if normalized in ("boost", "boost_window"):
+        return "night"
+    return None
+
+
+def _resolve_hourly_mode_buckets(samples: list[dict[str, Any]]) -> list[str | None]:
+    """Resolve temporary window/manual labels to the nearest stable scheduled mode.
+
+    The archive keeps the original control-mode label for Heating Study history.
+    This separate classification only affects the gas-by-mode estimate.
+    """
+    direct = [_hourly_mode_bucket(sample.get("heating_mode", "unknown")) for sample in samples]
+    resolved = list(direct)
+    for index, value in enumerate(direct):
+        if value is not None:
+            continue
+        mode = str(samples[index].get("heating_mode") or "unknown").lower()
+        # A temporary window or manual override normally sits between two
+        # samples of the underlying schedule. Use the closest stable mode,
+        # searching up to two hours (eight 15-minute archive intervals).
+        for distance in range(1, 9):
+            previous = direct[index - distance] if index - distance >= 0 else None
+            following = direct[index + distance] if index + distance < len(direct) else None
+            if previous and following:
+                resolved[index] = previous if distance <= distance else following
+                break
+            if previous:
+                resolved[index] = previous
+                break
+            if following:
+                resolved[index] = following
+                break
+        # If manual control has no nearby scheduled sample, home is the most
+        # reasonable display category. Unknown stays unallocated and lowers coverage.
+        if resolved[index] is None and mode == "manual":
+            resolved[index] = "home"
+    return resolved
+
+
+def _summarise_hourly_mode_gas(
+    samples: list[dict[str, Any]],
+    background_gas_m3_per_day: float | None,
+    gas_per_heating_hour_m3: float | None,
+    limit: int = 24,
+) -> list[dict[str, Any]]:
+    """Allocate each positive hourly meter increment across away/home/night.
+
+    The total of the three segments always equals the measured cumulative-meter
+    delta. The estimated heating portion is distributed by actual heating time
+    in each mode; the remaining household gas is distributed by time in mode.
+    This is an indicative attribution, not separate mode-level metering.
+    """
+    if len(samples) < 2:
+        return []
+
+    baseline = max(0.0, safe_number(background_gas_m3_per_day) or GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY)
+    gas_rate = max(0.0, safe_number(gas_per_heating_hour_m3) or GAS_SPLIT_DEFAULT_GAS_PER_HEATING_HOUR)
+    resolved_modes = _resolve_hourly_mode_buckets(samples)
+
+    # Build one event per actual meter-value increase. Repeated 15-minute
+    # snapshots of the same cumulative reading do not create extra windows.
+    meter_events: list[dict[str, Any]] = []
+    previous_reading: dict[str, Any] | None = None
+    for sample in samples:
+        meter = sample.get("gas")
+        if meter is None:
+            continue
+        if previous_reading is None:
+            previous_reading = sample
+            continue
+        difference = float(meter) - float(previous_reading["gas"])
+        if difference < -0.000001:
+            # Meter replacement/reset: establish a new anchor, never make a
+            # negative allocation across the reset.
+            previous_reading = sample
+            continue
+        if difference <= 0.000001:
+            continue
+        start = previous_reading.get("gas_reported") or previous_reading["dt"]
+        end = sample.get("gas_reported") or sample["dt"]
+        if end <= start:
+            previous_reading = sample
+            continue
+        duration_seconds = (end - start).total_seconds()
+        previous_reading = sample
+        # The gas meter normally reports about hourly. Ignore stale multi-hour
+        # gaps and very short bursts; the next valid report starts a fresh window.
+        if duration_seconds < 20 * 60 or duration_seconds > 120 * 60:
+            continue
+        meter_events.append({
+            "start": start,
+            "end": end,
+            "duration_seconds": duration_seconds,
+            "gas_delta": difference,
+        })
+
+    profile: list[dict[str, Any]] = []
+    sample_index = 0
+    for event in meter_events:
+        start = event["start"]
+        end = event["end"]
+        duration_seconds = event["duration_seconds"]
+        mode_seconds = {"away": 0.0, "home": 0.0, "night": 0.0}
+        heating_seconds = {"away": 0.0, "home": 0.0, "night": 0.0}
+        covered_seconds = 0.0
+
+        while sample_index < len(samples) - 1 and samples[sample_index + 1]["dt"] <= start:
+            sample_index += 1
+        index = max(0, sample_index)
+        while index < len(samples) - 1:
+            previous = samples[index]
+            current = samples[index + 1]
+            slot_start = previous["dt"]
+            slot_end = current["dt"]
+            if slot_start >= end:
+                break
+            overlap_start = max(slot_start, start)
+            overlap_end = min(slot_end, end)
+            overlap = max(0.0, (overlap_end - overlap_start).total_seconds())
+            slot_seconds = (slot_end - slot_start).total_seconds()
+            if (
+                overlap > 0
+                and current.get("quality") == "ok"
+                and 0 < slot_seconds <= 20 * 60
+            ):
+                covered_seconds += overlap
+                mode_bucket = resolved_modes[index]
+                if mode_bucket in mode_seconds:
+                    mode_seconds[mode_bucket] += overlap
+                    if previous.get("hvac_action") == "heating":
+                        heating_seconds[mode_bucket] += overlap
+            index += 1
+
+        mode_covered_seconds = sum(mode_seconds.values())
+        sample_coverage = covered_seconds / duration_seconds * 100.0 if duration_seconds else 0.0
+        mode_coverage = mode_covered_seconds / duration_seconds * 100.0 if duration_seconds else 0.0
+        if sample_coverage < 80.0 or mode_coverage < 75.0 or mode_covered_seconds <= 0:
+            continue
+
+        gas_delta = max(0.0, float(event["gas_delta"]))
+        interval_hours = duration_seconds / 3600.0
+        heating_seconds_total = sum(heating_seconds.values())
+
+        # Reserve the expected non-heating household baseline for the window,
+        # then limit the heating part to measured gas above that baseline and
+        # the learned/provisional gas-per-heating-hour estimate.
+        expected_background = min(gas_delta, baseline * duration_seconds / 86400.0)
+        expected_heating = gas_rate * heating_seconds_total / 3600.0
+        allocated_heating = min(max(0.0, gas_delta - expected_background), expected_heating)
+        remaining_household_gas = max(0.0, gas_delta - allocated_heating)
+
+        mode_values: dict[str, float] = {}
+        for mode in ("away", "home", "night"):
+            time_share = mode_seconds[mode] / mode_covered_seconds if mode_covered_seconds else 0.0
+            heating_share = (
+                heating_seconds[mode] / heating_seconds_total
+                if heating_seconds_total > 0 else 0.0
+            )
+            mode_values[mode] = remaining_household_gas * time_share + allocated_heating * heating_share
+
+        measured_rounded = round(gas_delta, 5)
+        away = round(mode_values["away"], 5)
+        home = round(mode_values["home"], 5)
+        # Keep the three displayed segments equal to the meter increment after rounding.
+        night = round(max(0.0, measured_rounded - away - home), 5)
+        profile.append({
+            "window_start": start.isoformat(timespec="seconds"),
+            "reported_at": end.isoformat(timespec="seconds"),
+            "duration_minutes": round(duration_seconds / 60.0, 1),
+            "gas_delta_m3": measured_rounded,
+            "away_m3": away,
+            "home_m3": home,
+            "night_m3": night,
+            "estimated_heating_m3": round(allocated_heating, 5),
+            "estimated_other_m3": round(remaining_household_gas, 5),
+            "heating_minutes": round(heating_seconds_total / 60.0, 1),
+            "sample_coverage_percent": round(sample_coverage, 1),
+            "mode_coverage_percent": round(mode_coverage, 1),
+            "complete": True,
+        })
+    return profile[-limit:]
+
+
 def _apply_gas_split(
     daily_profile: list[dict[str, Any]],
     baseline_override_m3_per_day: float | None,
@@ -535,6 +730,7 @@ def summarise_archive(
         "valid_intervals": 0,
         "gap_intervals": 0,
         "daily_profile": [],
+        "gas_split_hourly_mode_profile": [],
         "gas_split_model_status": "no_archive",
         "gas_split_baseline_source": "unavailable",
         "gas_split_rate_source": "unavailable",
@@ -811,6 +1007,11 @@ def summarise_archive(
         latest_day=report_day,
     )
     result.update(gas_split)
+    result["gas_split_hourly_mode_profile"] = _summarise_hourly_mode_gas(
+        samples,
+        background_gas_m3_per_day=gas_split.get("gas_split_baseline_m3_per_day"),
+        gas_per_heating_hour_m3=gas_split.get("gas_split_gas_per_heating_hour_m3"),
+    )
 
     result["archive_days"] = len(daily_profile)
     result["valid_intervals"] = valid_intervals
