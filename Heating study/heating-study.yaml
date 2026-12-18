@@ -189,6 +189,8 @@ views:
         cards:
           - type: custom:heating-study-hourly-gas-modes-card
             title: Household gas by heating mode · hourly meter reports
+            grid_options:
+              columns: full
             entity: sensor.heating_study_archive
             windows: 24
           - type: statistics-graph

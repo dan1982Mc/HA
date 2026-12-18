@@ -342,7 +342,7 @@ def _resolve_hourly_mode_buckets(samples: list[dict[str, Any]]) -> list[str | No
             previous = direct[index - distance] if index - distance >= 0 else None
             following = direct[index + distance] if index + distance < len(direct) else None
             if previous and following:
-                resolved[index] = previous if distance <= distance else following
+                # Equal-distance tie: prefer the previous stable mode.
                 break
             if previous:
                 resolved[index] = previous
