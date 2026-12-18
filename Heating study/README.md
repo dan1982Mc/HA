@@ -11,7 +11,7 @@ The Heating Study compares thermostat experiments using measured household gas, 
   - **Experiments:** compare two distinct runs, including separate runs that reuse the same experiment name.
   - **Heating modes:** compare operating runtime and temperature performance for two modes over a selected date range. Gas is deliberately not allocated to individual modes.
 - **Experiment settings** — name and activate a test, configure the outdoor sensor and optionally enter a validated observed background-gas baseline, as well as review thermostat targets and schedule settings.
-- **Measured gas** — a simple daily gas-meter graph. It does not show estimated gas allocation by heating mode.
+- **Measured gas** — measured daily household gas, the active background-gas baseline, and monthly statistics for automatically detected no-heating days. It does not show gas allocation by heating mode.
 
 ## Comparison priorities
 
@@ -26,7 +26,7 @@ The comparison puts the energy outcome first, followed by heating performance an
 - Change in gas/HDD between A and B.
 - **Weather-adjusted saving estimate** only when the observed background-gas baseline is greater than zero and both periods have valid gas and HDD data. The estimate subtracts the configured background gas/day, applies A's gas-above-background per HDD to B's HDD, and compares that expected B value with B's observed gas above background.
 
-The gas meter measures the whole household, including hot water and cooking. Gas/HDD is therefore a household gas-intensity indicator, not a pure space-heating efficiency measurement. Do not enter a background baseline until it has been observed over representative low/no-space-heating days. A zero baseline disables the absolute weather-adjusted saving estimate.
+The gas meter measures the whole household, including hot water and cooking. Gas/HDD is therefore a household gas-intensity indicator, not a pure space-heating efficiency measurement. A zero manual background-baseline override enables automatic learning; a positive value takes precedence. The automatic baseline is the median of complete, valid days with no more than 15 minutes of thermostat heating and at least 95% HVAC coverage in the trailing 180 days. At least seven qualifying days are required. The comparison card uses this learned baseline automatically when the manual override is 0; before seven qualifying days exist, it does not treat the provisional summer-use fallback as an observed baseline. HDD is deliberately not a qualification condition because the purpose is to measure household gas use while space heating is not operating; HDD calculations and weather-normalised comparisons are unchanged. The monthly table reports average, median, sample count and gas-data coverage for each month represented in the existing archive. Monthly history is derived from the same 400-day CSV, not a second file, and therefore follows the same retention window. A zero baseline still disables the absolute weather-adjusted saving estimate only when no automatic baseline has yet been learned and the provisional fallback is not treated as an observed value.
 
 ### Heating performance and comfort
 

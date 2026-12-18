@@ -882,7 +882,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       '</div>' +
       '<div id="status" class="status">Choose a comparison and analyse the archived data.</div>' +
       '<div id="results"></div><div id="room-details"></div>' +
-      '<p class="note">Gas is the measured whole-house meter total, including hot water and cooking. It is never apportioned to heating modes. Daily gas values use meter snapshots around local midnight; the gas meter updates approximately hourly, so boundary values are approximate. A period gas total is shown only when every expected day has complete samples and valid gas boundaries; otherwise it is shown as — rather than summing a partial period. Average gas per valid day and the valid-day counts remain visible. Weather normalization uses HDD with an 18°C base. Gas/HDD is a household intensity indicator, not pure space-heating efficiency. An absolute weather-adjusted saving estimate is shown only when the observed background-gas baseline has been configured.</p>' +
+      '<p class="note">Gas is the measured whole-house meter total, including hot water and cooking. It is never apportioned to heating modes. Daily gas values use meter snapshots around local midnight; the gas meter updates approximately hourly, so boundary values are approximate. A period gas total is shown only when every expected day has complete samples and valid gas boundaries; otherwise it is shown as — rather than summing a partial period. Average gas per valid day and the valid-day counts remain visible. Weather normalization uses HDD with an 18°C base. Gas/HDD is a household intensity indicator, not pure space-heating efficiency. An absolute weather-adjusted saving estimate uses the manual background override when set, otherwise the learned baseline after at least seven qualifying no-heating days; a provisional fallback is not used for this estimate.</p>' +
       '</div></ha-card>';
 
     this._controlsReady=true;
@@ -1037,7 +1037,13 @@ class HeatingStudyComparisonCard extends HTMLElement {
       const change=pct>=0?pct.toFixed(1)+"% lower":Math.abs(pct).toFixed(1)+"% higher";
       metrics.push(this._textMetric("Change in household gas/HDD vs A","Reference",change,"—"));
     }
-    const background=Number(this._hass?.states?.["input_number.heating_study_background_gas_m3_per_day"]?.state || 0);
+    const configuredBackground=Number(this._hass?.states?.["input_number.heating_study_background_gas_m3_per_day"]?.state || 0);
+    const archive=this._hass?.states?.["sensor.heating_study_archive"];
+    const archiveAttrs=archive?.attributes || {};
+    const learnedBackground=Number(archiveAttrs.gas_split_baseline_m3_per_day);
+    const baselineSource=String(archiveAttrs.gas_split_baseline_source || "");
+    const background=configuredBackground>0 ? configuredBackground :
+      (baselineSource === "learned from complete no-heating days" && Number.isFinite(learnedBackground) ? learnedBackground : 0);
     if (background>0 && a.gas!==null && b.gas!==null && a.gasDays>0 && b.gasDays>0 &&
         a.hdd!==null && b.hdd!==null && a.hddGasDays===a.gasDays && b.hddGasDays===b.gasDays &&
         a.hdd>0 && b.hdd>0) {

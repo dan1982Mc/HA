@@ -76,9 +76,10 @@ views:
               thermostat target are timestamped in the configuration log and can be
               exported from the Weekly table. The rear-side thermometer
               sensor.meter_7376_temperature is the primary outdoor source; the configured
-              entity is used only as a fallback. The optional background-gas value is
-              an observed reference from low/no-heating periods; leave it at 0 until
-              you have enough reliable data.
+              entity is used only as a fallback. The background-gas input is a manual
+              override: leave it at 0 to use automatic learning from complete days with
+              no more than 15 minutes of heating and at least 95% HVAC coverage. HDD is
+              not used to qualify these days.
           - type: entities
             title: Experiment and outdoor thermometer
             show_header_toggle: false
@@ -144,11 +145,36 @@ views:
         entities:
           - entity: sensor.slimmelezer_mini_gas_consumed
             name: Measured total gas meter
+      - type: markdown
+        title: Background-gas baseline and monthly learning
+        content: |
+          {% set baseline = state_attr('sensor.heating_study_archive', 'gas_split_baseline_m3_per_day') %}
+          {% set source = state_attr('sensor.heating_study_archive', 'gas_split_baseline_source') or 'Waiting for archive data' %}
+          {% set sample_days = state_attr('sensor.heating_study_archive', 'gas_split_baseline_sample_days') | int(0) %}
+          {% set months = state_attr('sensor.heating_study_archive', 'gas_split_background_monthly') or [] %}
+          **Active background baseline:** {% if baseline is not none %}{{ baseline | round(3) }} m³/day{% else %}not available{% endif %}
+
+          **Source:** {{ source }}  
+          **Qualifying days in rolling 180-day window:** {{ sample_days }} (at least 7 needed for automatic learning)
+
+          A qualifying day has valid complete gas boundaries, no more than 15 minutes of thermostat heating, and at least 95% HVAC coverage. Outdoor HDD does not restrict this test.
+
+          **Monthly no-heating samples** (calculated from the retained 400-day archive):
+
+          {% if months %}
+          | Month | Samples | Average m³/day | Median m³/day | Gas coverage | Sample status |
+          |---|---:|---:|---:|---:|---|
+          {% for item in months[-12:] %}
+          | {{ item.month }} | {{ item.qualifying_days }} | {% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }}{% else %}—{% endif %} | {% if item.median_m3_per_day is not none %}{{ item.median_m3_per_day }}{% else %}—{% endif %} | {{ item.gas_coverage_percent }}% | {{ item.sample_status | replace('_', ' ') }} / {{ item.data_quality | replace('_', ' ') }} |
+          {% endfor %}
+          {% else %}
+          No complete daily gas records are available yet.
+          {% endif %}
       - type: entities
-        title: Optional background-gas baseline
+        title: Manual baseline override and gas meter
         show_header_toggle: false
         entities:
           - entity: input_number.heating_study_background_gas_m3_per_day
-            name: Observed background gas (leave 0 until validated)
+            name: Manual background override (0 = automatic)
           - entity: sensor.slimmelezer_mini_gas_consumed
             name: Cumulative household gas meter

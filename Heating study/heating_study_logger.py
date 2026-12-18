@@ -46,6 +46,7 @@ GAS_SPLIT_MIN_BASELINE_DAYS = 7
 GAS_SPLIT_MIN_RATE_DAYS = 14
 GAS_SPLIT_MIN_ROLLING_DAYS = 1
 GAS_SPLIT_HVAC_COVERAGE_MIN_PERCENT = 95.0
+GAS_SPLIT_BACKGROUND_MAX_HEATING_HOURS = 0.25
 
 
 def parse_datetime(value: str) -> datetime:
@@ -253,6 +254,58 @@ def _is_valid_gas_split_day(row: dict[str, Any]) -> bool:
     )
 
 
+def _is_background_gas_day(row: dict[str, Any]) -> bool:
+    """Return true for a complete, well-covered day with virtually no heating."""
+    return (
+        _is_valid_gas_split_day(row)
+        and (safe_number(row.get("heating_hours")) or 0.0)
+            <= GAS_SPLIT_BACKGROUND_MAX_HEATING_HOURS
+    )
+
+
+def _summarise_background_gas_months(
+    parsed_rows: list[tuple[Any, dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Summarise qualifying no-heating days by month from the retained daily archive."""
+    buckets: dict[str, dict[str, Any]] = {}
+    for day, row in parsed_rows:
+        month = day.strftime("%Y-%m")
+        bucket = buckets.setdefault(month, {
+            "archived_days": 0,
+            "valid_gas_days": 0,
+            "qualifying_values": [],
+        })
+        bucket["archived_days"] += 1
+        if _is_valid_gas_split_day(row):
+            bucket["valid_gas_days"] += 1
+        if _is_background_gas_day(row):
+            bucket["qualifying_values"].append(float(row["gas_m3"]))
+
+    history: list[dict[str, Any]] = []
+    for month in sorted(buckets):
+        bucket = buckets[month]
+        values = bucket["qualifying_values"]
+        archived_days = bucket["archived_days"]
+        valid_gas_days = bucket["valid_gas_days"]
+        gas_coverage = (valid_gas_days / archived_days * 100.0) if archived_days else 0.0
+        history.append({
+            "month": month,
+            "archived_days": archived_days,
+            "valid_gas_days": valid_gas_days,
+            "gas_coverage_percent": round(gas_coverage, 1),
+            "qualifying_days": len(values),
+            "average_m3_per_day": round(sum(values) / len(values), 3) if values else None,
+            "median_m3_per_day": round(_median(values), 3) if values else None,
+            "sample_status": (
+                "usable" if len(values) >= GAS_SPLIT_MIN_BASELINE_DAYS
+                else "insufficient_samples" if values
+                else "no_samples"
+            ),
+            "data_quality": "good_coverage" if gas_coverage >= 95.0 else "limited_coverage",
+        })
+    return history
+
+
 def _apply_gas_split(
     daily_profile: list[dict[str, Any]],
     baseline_override_m3_per_day: float | None,
@@ -274,6 +327,7 @@ def _apply_gas_split(
             "gas_split_baseline_m3_per_day": None,
             "gas_split_gas_per_heating_hour_m3": None,
             "gas_split_baseline_sample_days": 0,
+            "gas_split_background_monthly": [],
             "gas_split_rate_training_days": 0,
             "gas_split_average_heating_hours_7d": None,
             "gas_split_average_outdoor_c_7d": None,
@@ -293,26 +347,28 @@ def _apply_gas_split(
             continue
         parsed_rows.append((row_day, row))
 
+    # Monthly history uses all retained daily rows. It is derived from the
+    # existing 400-day archive, so no second CSV or Recorder history is needed.
+    monthly_background = _summarise_background_gas_months(parsed_rows)
+
     # Prefer an explicit, validated background-gas value from the Heating Study
-    # settings. Otherwise learn it from complete mild-weather days with almost
-    # no thermostat heating demand. Fall back to the known summer meter average
-    # until enough representative no-heating days have been archived.
+    # settings. Otherwise learn it from complete days with almost no thermostat
+    # heating demand. Outdoor HDD remains available for comparisons but does not
+    # determine whether a no-heating day can train the household baseline.
     baseline_override = safe_number(baseline_override_m3_per_day)
     baseline_rows = [
         row for day, row in parsed_rows
         if day >= latest_date - timedelta(days=GAS_SPLIT_BASELINE_LOOKBACK_DAYS - 1)
-        and _is_valid_gas_split_day(row)
-        and (safe_number(row.get("heating_hours")) or 0.0) <= 0.25
-        and safe_number(row.get("hdd18")) is not None
-        and (safe_number(row.get("hdd18")) or 0.0) <= 5.0
+        and _is_background_gas_day(row)
     ]
     baseline_values = [float(row["gas_m3"]) for row in baseline_rows]
     if baseline_override is not None and baseline_override > 0:
         baseline = baseline_override
         baseline_source = "configured Heating Study background baseline"
     elif len(baseline_values) >= GAS_SPLIT_MIN_BASELINE_DAYS:
-        baseline = _median(baseline_values) or GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY
-        baseline_source = "learned from complete low-heating days"
+        learned_median = _median(baseline_values)
+        baseline = learned_median if learned_median is not None else GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY
+        baseline_source = "learned from complete no-heating days"
     else:
         baseline = GAS_SPLIT_DEFAULT_OTHER_M3_PER_DAY
         baseline_source = "provisional July/August summer-use reference"
@@ -439,6 +495,7 @@ def _apply_gas_split(
         "gas_split_baseline_m3_per_day": round(baseline, 3),
         "gas_split_gas_per_heating_hour_m3": round(gas_per_heating_hour, 3),
         "gas_split_baseline_sample_days": len(baseline_values),
+        "gas_split_background_monthly": monthly_background,
         "gas_split_rate_training_days": len(rate_values),
         "gas_split_average_heating_hours_7d": (
             round(sum(recent_hours) / len(recent_hours), 2) if recent_hours else None
@@ -484,6 +541,7 @@ def summarise_archive(
         "gas_split_baseline_m3_per_day": None,
         "gas_split_gas_per_heating_hour_m3": None,
         "gas_split_baseline_sample_days": 0,
+        "gas_split_background_monthly": [],
         "gas_split_rate_training_days": 0,
         "gas_split_average_heating_hours_7d": None,
         "gas_split_average_outdoor_c_7d": None,

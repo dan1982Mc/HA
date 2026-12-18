@@ -4566,6 +4566,7 @@ command_line:
         - gas_split_baseline_m3_per_day
         - gas_split_gas_per_heating_hour_m3
         - gas_split_baseline_sample_days
+        - gas_split_background_monthly
         - gas_split_rate_training_days
         - gas_split_average_heating_hours_7d
         - gas_split_average_outdoor_c_7d
