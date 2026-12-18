@@ -163,11 +163,22 @@ views:
               **Monthly no-heating samples** (last 12 months available in the retained 400-day archive):
 
               {% if months %}
-              | Month | Sample days | Average / median (m³/day) | Coverage / sample status |
-              |:---|:---|:---|:---|
+              <table width="100%">
+                <tr>
+                  <th width="14%" align="left">Month</th>
+                  <th width="18%" align="left">Sample days</th>
+                  <th width="32%" align="left">Average / median (m³/day)</th>
+                  <th width="36%" align="left">Coverage / sample status</th>
+                </tr>
               {% for item in months[-12:] %}
-              | {{ item.month }} | {{ item.qualifying_days }} | {% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }} / {{ item.median_m3_per_day }}{% else %}—{% endif %} | {{ item.gas_coverage_percent }}% · {% if item.sample_status == 'usable' %}usable{% elif item.sample_status == 'insufficient_samples' %}insufficient samples{% else %}no samples{% endif %} · {% if item.data_quality == 'good_coverage' %}good coverage{% else %}limited coverage{% endif %} |
+                <tr>
+                  <td align="left">{{ item.month }}</td>
+                  <td align="left">{{ item.qualifying_days }}</td>
+                  <td align="left">{% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }} / {{ item.median_m3_per_day }}{% else %}—{% endif %}</td>
+                  <td align="left">{{ item.gas_coverage_percent }}% · {% if item.sample_status == 'usable' %}usable{% elif item.sample_status == 'insufficient_samples' %}insufficient samples{% else %}no samples{% endif %} · {% if item.data_quality == 'good_coverage' %}good coverage{% else %}limited coverage{% endif %}</td>
+                </tr>
               {% endfor %}
+              </table>
               {% else %}
               No complete daily gas records are available yet.
               {% endif %}
