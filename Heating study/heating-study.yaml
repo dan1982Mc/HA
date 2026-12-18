@@ -128,45 +128,48 @@ views:
     type: sections
     max_columns: 2
     sections:
-      # This section spans both dashboard columns. The meter and its override
-      # stay together in a half-width stack; the baseline history uses full width.
+      # Use one wide, responsive section. Each card is independently full width
+      # so no nested stack can constrain the graph or override to half a column.
       - type: grid
         column_span: 2
         cards:
           - type: markdown
             title: Household gas meter
             grid_options:
-              columns: 12
+              columns: full
+              rows: auto
             content: >-
               This view uses the cumulative SlimmeLezer gas meter only. The gas
               reading normally refreshes about once per hour, so daily figures are
               meter differences rather than 15-minute readings. Heating runtime and
               the active thermostat mode are kept as context in the Weekly table;
               no gas is assigned to those modes.
-          - type: vertical-stack
+          - type: statistics-graph
+            title: Measured total gas · daily change · 30 days
             grid_options:
-              columns: 6
-            cards:
-              - type: statistics-graph
-                title: Measured total gas · daily change · 30 days
-                chart_type: bar
-                period: day
-                days_to_show: 30
-                stat_types:
-                  - change
-                entities:
-                  - entity: sensor.slimmelezer_mini_gas_consumed
-                    name: Measured total gas meter
-              - type: entities
-                title: Manual baseline override
-                show_header_toggle: false
-                entities:
-                  - entity: input_number.heating_study_background_gas_m3_per_day
-                    name: Background gas override (0 = automatic)
+              columns: full
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_mini_gas_consumed
+                name: Measured total gas meter
+          - type: entities
+            title: Manual baseline override
+            grid_options:
+              columns: full
+              rows: auto
+            show_header_toggle: false
+            entities:
+              - entity: input_number.heating_study_background_gas_m3_per_day
+                name: Background gas override (0 = automatic)
           - type: markdown
             title: Background-gas baseline and monthly learning
             grid_options:
-              columns: 12
+              columns: full
+              rows: auto
             content: |
               {% set baseline = state_attr('sensor.heating_study_archive', 'gas_split_baseline_m3_per_day') %}
               {% set source = state_attr('sensor.heating_study_archive', 'gas_split_baseline_source') or 'Waiting for archive data' %}

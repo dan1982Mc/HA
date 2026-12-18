@@ -11,7 +11,7 @@ The Heating Study compares thermostat experiments using measured household gas, 
   - **Experiments:** compare two distinct runs, including separate runs that reuse the same experiment name.
   - **Heating modes:** compare operating runtime and temperature performance for two modes over a selected date range. Gas is deliberately not allocated to individual modes.
 - **Experiment settings** — name and activate a test, configure the outdoor sensor and optionally enter a validated observed background-gas baseline, as well as review thermostat targets and schedule settings.
-- **Measured gas** — the measured daily gas graph and manual baseline override are grouped together; the background-gas baseline and compact monthly learning table span the full width of the view.
+- **Measured gas** — a single wide, responsive section with the household meter explanation, full-width 30-day gas graph, independent full-width manual baseline control and full-width monthly learning table. Cards fit their content vertically and the section reflows on narrower screens.
 
 ## Comparison priorities
 
