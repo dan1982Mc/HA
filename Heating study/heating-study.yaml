@@ -125,56 +125,70 @@ views:
   - title: Measured gas
     path: gas
     icon: mdi:meter-gas
-    type: masonry
-    cards:
-      - type: markdown
-        title: Household gas meter
-        content: >-
-          This view uses the cumulative SlimmeLezer gas meter only. The gas
-          reading normally refreshes about once per hour, so daily figures are
-          meter differences rather than 15-minute readings. Heating runtime and
-          the active thermostat mode are kept as context in the Weekly table;
-          no gas is assigned to those modes.
-      - type: statistics-graph
-        title: Measured total gas · daily change · 30 days
-        chart_type: bar
-        period: day
-        days_to_show: 30
-        stat_types:
-          - change
-        entities:
-          - entity: sensor.slimmelezer_mini_gas_consumed
-            name: Measured total gas meter
-      - type: markdown
-        title: Background-gas baseline and monthly learning
-        content: |
-          {% set baseline = state_attr('sensor.heating_study_archive', 'gas_split_baseline_m3_per_day') %}
-          {% set source = state_attr('sensor.heating_study_archive', 'gas_split_baseline_source') or 'Waiting for archive data' %}
-          {% set sample_days = state_attr('sensor.heating_study_archive', 'gas_split_baseline_sample_days') | int(0) %}
-          {% set months = state_attr('sensor.heating_study_archive', 'gas_split_background_monthly') or [] %}
-          **Active background baseline:** {% if baseline is not none %}{{ baseline | round(3) }} m³/day{% else %}not available{% endif %}
+    type: sections
+    max_columns: 2
+    sections:
+      # This section spans both dashboard columns. The meter and its override
+      # stay together in a half-width stack; the baseline history uses full width.
+      - type: grid
+        column_span: 2
+        cards:
+          - type: markdown
+            title: Household gas meter
+            grid_options:
+              columns: 12
+            content: >-
+              This view uses the cumulative SlimmeLezer gas meter only. The gas
+              reading normally refreshes about once per hour, so daily figures are
+              meter differences rather than 15-minute readings. Heating runtime and
+              the active thermostat mode are kept as context in the Weekly table;
+              no gas is assigned to those modes.
+          - type: vertical-stack
+            grid_options:
+              columns: 6
+            cards:
+              - type: statistics-graph
+                title: Measured total gas · daily change · 30 days
+                chart_type: bar
+                period: day
+                days_to_show: 30
+                stat_types:
+                  - change
+                entities:
+                  - entity: sensor.slimmelezer_mini_gas_consumed
+                    name: Measured total gas meter
+              - type: entities
+                title: Manual baseline override
+                show_header_toggle: false
+                entities:
+                  - entity: input_number.heating_study_background_gas_m3_per_day
+                    name: Background gas override (0 = automatic)
+          - type: markdown
+            title: Background-gas baseline and monthly learning
+            grid_options:
+              columns: 12
+            content: |
+              {% set baseline = state_attr('sensor.heating_study_archive', 'gas_split_baseline_m3_per_day') %}
+              {% set source = state_attr('sensor.heating_study_archive', 'gas_split_baseline_source') or 'Waiting for archive data' %}
+              {% set sample_days = state_attr('sensor.heating_study_archive', 'gas_split_baseline_sample_days') | int(0) %}
+              {% set months = state_attr('sensor.heating_study_archive', 'gas_split_background_monthly') or [] %}
+              **Active background baseline:** {% if baseline is not none %}{{ baseline | round(3) }} m³/day{% else %}not available{% endif %}
 
-          **Source:** {{ source }}  
-          **Qualifying days in rolling 180-day window:** {{ sample_days }} (at least 7 needed for automatic learning)
+              **Source:** {{ source }}  
+              **Qualifying days in rolling 180-day window:** {{ sample_days }} (at least 7 needed for automatic learning)
 
-          A qualifying day has valid complete gas boundaries, no more than 15 minutes of thermostat heating, and at least 95% HVAC coverage. Outdoor HDD does not restrict this test.
+              A qualifying day has valid complete gas boundaries, no more than 15 minutes of thermostat heating, and at least 95% HVAC coverage. Outdoor HDD does not restrict this test.
 
-          **Monthly no-heating samples** (calculated from the retained 400-day archive):
+              **Monthly no-heating samples** (last 12 months available in the retained 400-day archive):
 
-          {% if months %}
-          | Month | Samples | Average m³/day | Median m³/day | Gas coverage | Sample status |
-          |---|---:|---:|---:|---:|---|
-          {% for item in months[-12:] %}
-          | {{ item.month }} | {{ item.qualifying_days }} | {% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }}{% else %}—{% endif %} | {% if item.median_m3_per_day is not none %}{{ item.median_m3_per_day }}{% else %}—{% endif %} | {{ item.gas_coverage_percent }}% | {{ item.sample_status | replace('_', ' ') }} / {{ item.data_quality | replace('_', ' ') }} |
-          {% endfor %}
-          {% else %}
-          No complete daily gas records are available yet.
-          {% endif %}
-      - type: entities
-        title: Manual baseline override and gas meter
-        show_header_toggle: false
-        entities:
-          - entity: input_number.heating_study_background_gas_m3_per_day
-            name: Manual background override (0 = automatic)
-          - entity: sensor.slimmelezer_mini_gas_consumed
-            name: Cumulative household gas meter
+              {% if months %}
+              | Month | Sample days | Average / median (m³/day) | Coverage / sample status |
+              |:--|--:|--:|:--|
+              {% for item in months[-12:] %}
+              | {{ item.month }} | {{ item.qualifying_days }} | {% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }} / {{ item.median_m3_per_day }}{% else %}—{% endif %} | {{ item.gas_coverage_percent }}% · {% if item.sample_status == 'usable' %}usable{% elif item.sample_status == 'insufficient_samples' %}insufficient samples{% else %}no samples{% endif %} · {% if item.data_quality == 'good_coverage' %}good coverage{% else %}limited coverage{% endif %} |
+              {% endfor %}
+              {% else %}
+              No complete daily gas records are available yet.
+              {% endif %}
+
+              *Average and median use qualifying no-heating days. Coverage is the share of archived days in that month with valid gas boundaries.*
