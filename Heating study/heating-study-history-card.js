@@ -685,10 +685,20 @@ class HeatingStudyComparisonCard extends HTMLElement {
   }
 
   set hass(hass) {
+    const previousArchive = this._archiveFingerprint();
     this._hass = hass;
+    const archiveChanged = previousArchive !== this._archiveFingerprint();
+
     if (!this._controlsReady || !this.shadowRoot.innerHTML) {
       this._render();
       this._compare();
+    } else if (archiveChanged) {
+      // The archive sensor can update independently of other entities. Do not
+      // let the general five-minute refresh throttle hide new archive data.
+      this._updateArchiveStatus();
+      this._refreshOptions();
+      if (!this._loading) this._compare();
+      else this._archiveRefreshPending = true;
     } else if (!this._loading && (!this._lastFetch || Date.now() - this._lastFetch > 300000)) {
       this._refreshOptions();
       this._compare();
@@ -758,6 +768,28 @@ class HeatingStudyComparisonCard extends HTMLElement {
     };
   }
 
+  _archiveFingerprint() {
+    const state = this._hass?.states?.["sensor.heating_study_archive"];
+    if (!state) return "";
+    const attrs = state.attributes || {};
+    return [
+      state.state, state.last_updated, state.last_changed,
+      attrs.archive_first_date, attrs.archive_last_date,
+      attrs.sample_count, attrs.gap_intervals,
+      Array.isArray(attrs.daily_profile) ? attrs.daily_profile.length : 0,
+    ].join("|");
+  }
+
+  _updateArchiveStatus() {
+    const status = this.shadowRoot.getElementById("archive-status");
+    if (!status) return;
+    const archive = this._archiveInfo();
+    status.innerHTML =
+      '<strong>' + archive.days + ' archived days</strong>' +
+      '<span>' + this._escape(archive.first || "Waiting for first sample") + ' → ' + this._escape(archive.last || "—") + '</span>' +
+      '<span>' + archive.samples.toLocaleString() + ' samples · ' + archive.gaps.toLocaleString() + ' gap intervals</span>';
+  }
+
   _experimentOptions() {
     const found = new Map();
     for (const row of this._profile()) {
@@ -821,7 +853,7 @@ class HeatingStudyComparisonCard extends HTMLElement {
       '<ha-card><div class="card">' +
       '<div class="eyebrow">DEDICATED ARCHIVE · 15-MINUTE SAMPLES · 400-DAY RETENTION</div>' +
       '<h2>' + this._escape(this._config.title) + '</h2>' +
-      '<div class="archive-status"><strong>' + archive.days + ' archived days</strong>' +
+      '<div id="archive-status" class="archive-status"><strong>' + archive.days + ' archived days</strong>' +
       '<span>' + this._escape(archive.first || "Waiting for first sample") + ' → ' + this._escape(archive.last || "—") + '</span>' +
       '<span>' + archive.samples.toLocaleString() + ' samples · ' + archive.gaps.toLocaleString() + ' gap intervals</span></div>' +
       '<div class="controls">' +
@@ -1168,6 +1200,12 @@ class HeatingStudyComparisonCard extends HTMLElement {
       this._lastMetrics=[];
     } finally {
       this._loading=false; this._lastFetch=Date.now();
+      if (this._archiveRefreshPending) {
+        this._archiveRefreshPending=false;
+        this._updateArchiveStatus();
+        this._refreshOptions();
+        this._compare();
+      }
     }
   }
 
