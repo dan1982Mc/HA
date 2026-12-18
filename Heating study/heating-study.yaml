@@ -126,12 +126,13 @@ views:
     path: gas
     icon: mdi:meter-gas
     type: sections
-    max_columns: 3
+    max_columns: 11
     sections:
-      # The left section spans two grid columns; the right section spans one.
+      # Six of eleven grid columns on the left and five on the right
+      # approximate a 55:45 split on wide screens.
       # On narrower screens Home Assistant stacks the sections automatically.
       - type: grid
-        column_span: 2
+        column_span: 6
         cards:
           - type: markdown
             title: Household gas meter
