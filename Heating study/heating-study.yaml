@@ -128,10 +128,9 @@ views:
     type: sections
     max_columns: 2
     sections:
-      # Use one wide, responsive section. Each card is independently full width
-      # so no nested stack can constrain the graph or override to half a column.
+      # Two independent sections create the intended left and right columns.
+      # On narrower screens Home Assistant stacks the sections automatically.
       - type: grid
-        column_span: 2
         cards:
           - type: markdown
             title: Household gas meter
@@ -144,27 +143,6 @@ views:
               meter differences rather than 15-minute readings. Heating runtime and
               the active thermostat mode are kept as context in the Weekly table;
               no gas is assigned to those modes.
-          - type: statistics-graph
-            title: Measured total gas · daily change · 30 days
-            grid_options:
-              columns: full
-            chart_type: bar
-            period: day
-            days_to_show: 30
-            stat_types:
-              - change
-            entities:
-              - entity: sensor.slimmelezer_mini_gas_consumed
-                name: Measured total gas meter
-          - type: entities
-            title: Manual baseline override
-            grid_options:
-              columns: full
-              rows: auto
-            show_header_toggle: false
-            entities:
-              - entity: input_number.heating_study_background_gas_m3_per_day
-                name: Background gas override (0 = automatic)
           - type: markdown
             title: Background-gas baseline and monthly learning
             grid_options:
@@ -186,7 +164,7 @@ views:
 
               {% if months %}
               | Month | Sample days | Average / median (m³/day) | Coverage / sample status |
-              |:--|--:|--:|:--|
+              |:---|:---|:---|:---|
               {% for item in months[-12:] %}
               | {{ item.month }} | {{ item.qualifying_days }} | {% if item.average_m3_per_day is not none %}{{ item.average_m3_per_day }} / {{ item.median_m3_per_day }}{% else %}—{% endif %} | {{ item.gas_coverage_percent }}% · {% if item.sample_status == 'usable' %}usable{% elif item.sample_status == 'insufficient_samples' %}insufficient samples{% else %}no samples{% endif %} · {% if item.data_quality == 'good_coverage' %}good coverage{% else %}limited coverage{% endif %} |
               {% endfor %}
@@ -195,3 +173,26 @@ views:
               {% endif %}
 
               *Average and median use qualifying no-heating days. Coverage is the share of archived days in that month with valid gas boundaries.*
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Measured total gas · daily change · 30 days
+            grid_options:
+              columns: full
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.slimmelezer_mini_gas_consumed
+                name: Measured total gas meter
+          - type: entities
+            title: Manual baseline override
+            grid_options:
+              columns: full
+              rows: auto
+            show_header_toggle: false
+            entities:
+              - entity: input_number.heating_study_background_gas_m3_per_day
+                name: Background gas override (0 = automatic)
